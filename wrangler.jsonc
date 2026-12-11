@@ -1,0 +1,14 @@
+// Cloudflare: aboqoura.com is this folder's files, served as they are (Worker "aboqoura").
+// Deployed by .github/workflows/deploy.yml on every push to main. Generated from the private abo-qora repo:
+// edit abo-qora/deploy/site/, not this copy.
+{
+  "name": "aboqoura",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  // html_handling none: pages keep their exact addresses (/admin.html, /index.html), as on the old host;
+  // worker.js answers "/" with index.html.
+  "assets": { "directory": ".", "binding": "ASSETS", "html_handling": "none" },
+  "workers_dev": true,
+  "preview_urls": false
+  // Switch day: add aboqoura.com and www.aboqoura.com here as custom domains.
+}
