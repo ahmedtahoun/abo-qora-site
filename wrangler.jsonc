@@ -9,6 +9,10 @@
   // worker.js answers "/" with index.html.
   "assets": { "directory": ".", "binding": "ASSETS", "html_handling": "none" },
   "workers_dev": true,
-  "preview_urls": false
-  // Switch day: add aboqoura.com and www.aboqoura.com here as custom domains.
+  "preview_urls": false,
+  // Cloudflare creates the DNS records and certificates for these itself (since 11 Dec 2026).
+  "routes": [
+    { "pattern": "aboqoura.com", "custom_domain": true },
+    { "pattern": "www.aboqoura.com", "custom_domain": true }
+  ]
 }
