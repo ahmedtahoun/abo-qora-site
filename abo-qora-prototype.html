@@ -237,6 +237,20 @@ section.cat{padding:18px 0 4px;scroll-margin-top:150px}
 .plate .dish img{width:100%;height:100%;object-fit:cover;transform:scale(1.22);transition:transform .4s}
 .card:hover .plate .dish img{transform:scale(1.3)}
 .plate .dish .em{font-size:52px}
+/* ===== dish photos (Dec 2026): rounded tiles instead of circles, branded placeholder, loading shimmer ===== */
+.plate{height:auto;aspect-ratio:4/3;background:var(--cream)}
+.plate .dish{width:100%;height:100%;aspect-ratio:auto;border-radius:12px;box-shadow:inset 0 0 0 1px rgba(122,86,68,.12);background:linear-gradient(100deg,#f3e2c6 40%,#fbf1e1 50%,#f3e2c6 60%) 0 0/300% 100%;animation:dishShimmer 1.3s linear infinite}
+.plate .dish.ready,.plate .dish.ph{animation:none;background:var(--cream2)}
+.plate .dish img{transform:none;opacity:0;transition:opacity .15s,transform .4s}
+.plate .dish img.ld{opacity:1}
+.card:hover .plate .dish img{transform:scale(1.04)}
+@keyframes dishShimmer{to{background-position:-300% 0}}
+@media (prefers-reduced-motion:reduce){.plate .dish{animation:none}.plate .dish img{transition:none}}
+.dish.ph{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:8px;text-align:center}
+.dish.ph img.ph-logo{width:46%;max-width:72px;height:auto;aspect-ratio:1;border-radius:50%;opacity:.5;filter:sepia(.6) saturate(.7);transform:none;object-fit:cover}
+.dish.ph b{font-family:'Lalezar',var(--font,inherit);font-weight:400;color:var(--brown2);font-size:15px;line-height:1.2;opacity:.85}
+.sheet-photo{width:100%;max-width:380px;aspect-ratio:1;margin:0 auto 14px;border-radius:18px;overflow:hidden;background:var(--cream2);box-shadow:0 6px 18px rgba(59,26,14,.16)}
+.sheet-photo img{width:100%;height:100%;object-fit:cover;display:block}
 .closed-note{display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--paper);border:2px dashed var(--sand);border-radius:16px;padding:10px 14px;margin:16px 0 0;font-weight:800;color:var(--brown);font-size:14px}
 .soon-strip{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:var(--paper);border:1.5px solid var(--line);border-radius:14px;padding:9px 14px;margin:12px 0 0;font-size:13px;font-weight:700;color:var(--brown)}
 .soon-strip b{color:var(--red2)}
@@ -537,7 +551,7 @@ footer.site img{width:90px;border-radius:50%;box-shadow:0 0 0 4px var(--sand)}
 @media (max-width:560px){
   .grid{grid-template-columns:1fr}
   .card{flex-direction:row;flex-wrap:wrap}
-  .card .plate{width:104px;height:104px;flex-shrink:0}
+  .card .plate{width:104px;height:104px;flex-shrink:0;aspect-ratio:1}
   .card .plate .em{font-size:44px}
   .card .body{min-width:0}
   .card .foot{width:100%}
@@ -710,6 +724,9 @@ const fromPrice=item=>item.v?Math.min(...item.v.map(x=>x.p)):item.p;
 function optSummary(item,o){const p=[];const v=variant(item,o);if(v)p.push(L(v));if(o.s&&item.style)p.push(L(item.style.find(x=>x.k===o.s)));(o.add||[]).forEach(a=>p.push('+ '+L(ADD[a])));if(o.note)p.push('“'+o.note+'”');return p.join(' · ')}
 const pic=(item,cls='thumb')=>item.img?`<img class="${cls}" src="${item.img}" loading="lazy" decoding="async" alt="${esc(item.ar+' — '+item.en)}">`:`<span class="${cls}">${item.em||'🍽️'}</span>`;
 const needsSheet=item=>item.v||item.style||(item.add&&item.add.length);
+// A menu card's photo: fades in once loaded (shimmer until then). No photo, or it fails: the Abo Qora logo and the dish name.
+const dishPh=item=>`<span class="dish ph" role="img" aria-label="${esc(item.ar+' — '+item.en)}"><img class="ph-logo" src="assets/logo_circle.jpg" alt=""><b>${esc(item.ar)}</b></span>`;
+const dishPic=item=>item.img?`<span class="dish"><img src="${item.img}" alt="${esc(item.ar+' — '+item.en)}" loading="lazy" decoding="async" onload="this.classList.add('ld');this.parentNode.classList.add('ready')" onerror="this.parentNode.outerHTML=dishPh(BY[this.closest('[data-id]').dataset.id])"></span>`:dishPh(item);
 
 function addToCart(id,o={},qty=1,fromEl){
   const k=keyOf(id,o),ex=S.cart.find(l=>l.k===k);
@@ -766,7 +783,7 @@ function cardHTML(item){
   const out=item.out;const liveOf=OFFERS.find(x=>x.item===item.id&&offerState(x).on);const tags=(liveOf?`<span class="tag" style="background:var(--red);color:#fff">🏷️ ${tr('عليه عرض','On offer')}</span>`:'')+(out?`<span class="tag">${tr('خلصت النهارده','Sold out today')}</span>`:'')+item.tags.map(t=>`<span class="tag ${TAGS[t][1]}">${L(TAGS[t][0])}</span>`).join('')+(item.dine?`<span class="tag gray">${tr('في الصالة بس','Dine-in only')}</span>`:'');
   const sub=AR()?item.en:item.ar;
   return`<article class="card ${item.dine||item.out?'dine':''}" data-id="${item.id}">
-    <div class="plate" data-act="open"><span class="dish">${item.img?`<img src="${item.img}" alt="${esc(item.ar+' — '+item.en)}" loading="lazy">`:`<span class="em" role="img" aria-label="${esc(L(item))}">${item.em||'🍽️'}</span>`}</span>${inCart?`<span class="in-cart">×${inCart}</span>`:''}<button class="fav" data-act="fav" aria-label="fav">${fav?'❤️':'🤍'}</button></div>
+    <div class="plate" data-act="open">${dishPic(item)}${inCart?`<span class="in-cart">×${inCart}</span>`:''}<button class="fav" data-act="fav" aria-label="fav">${fav?'❤️':'🤍'}</button></div>
     <div class="body"><h3>${L(item)}</h3><div class="sub">${sub}</div>${item.d?`<p class="desc">${L(item.d)}</p>`:''}${tags?`<div class="tags">${tags}</div>`:''}</div>
     <div class="foot"><div class="price">${item.v?`<small>${tr('من','from')}</small> `:''}${money(fromPrice(item))}</div>
     ${item.out?`<button class="add" disabled>${tr('خلصت','Sold out')}</button>`:item.dine?`<button class="add" disabled>${tr('صالة','Dine-in')}</button>`:`<button class="add" data-act="${needsSheet(item)?'open':'quick'}" aria-label="add">+</button>`}</div></article>`;
@@ -806,6 +823,7 @@ function onCardClick(e){
   const b=e.target.closest('[data-act]');if(!b)return;const card=b.closest('[data-id]'),item=BY[card.dataset.id];if(item.dine||item.out)return;
   const src=card.querySelector('.plate img,.plate .em,.ph img');
   if(b.dataset.act==='fav'){e.stopPropagation();toggleFav(item.id);return}
+  if(b.dataset.act==='open'&&item.img&&!needsSheet(item)){openPhoto(item,src);return}
   if(b.dataset.act==='quick'||!needsSheet(item)){addToCart(item.id,{},1,src);toast(`${L(item)} ${tr('اتضاف لطلبك','added to your order')}`);return}
   openItem(item);
 }
@@ -834,10 +852,17 @@ function closeAll(){$('#drawer').classList.remove('on');closeSheet();$('#overlay
 $('#overlay').onclick=()=>$('#sheet').classList.contains('on')?closeSheet():closeAll();
 addEventListener('keydown',e=>{if(e.key==='Escape')$('#sheet').classList.contains('on')?closeSheet():closeAll()});
 
+// A dish's photo, large: name, price and one button to add it (dishes with sizes or extras use openItem).
+function openPhoto(item,src){
+  openSheet(`<div class="sheet-photo" id="sheetPic"><img src="${item.img}" alt="${esc(item.ar+' — '+item.en)}"></div>
+    <h2 style="font-size:30px;color:var(--brown)">${L(item)}</h2><div class="muted" style="font-size:13px;font-weight:700">${AR()?item.en:item.ar}</div>${item.d?`<p class="muted" style="margin:4px 0 0;font-size:14px">${L(item.d)}</p>`:''}
+    <button class="btn btn-red" style="width:100%;margin-top:16px" id="photoAdd">${tr('ضيفها لطلبك','Add to order')} · ${money(fromPrice(item))}</button>`);
+  $('#photoAdd').onclick=()=>{addToCart(item.id,{},1,src);toast(`${L(item)} ${tr('اتضاف لطلبك','added to your order')}`);closeSheet()};
+}
 function openItem(item){
   const o={v:cheapV(item),s:item.style?item.style[0].k:undefined,add:[],note:''};let qty=1;
   const draw=()=>{const s=$('#sheet');const v=variant(item,o);
-    s.innerHTML=`<div style="display:flex;gap:16px;align-items:center;margin-bottom:16px"><div id="sheetPic" style="width:104px;height:104px;border-radius:50%;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 4px var(--paper),0 0 0 7px var(--sand);display:grid;place-items:center;background:var(--cream);font-size:52px">${item.img?`<img src="${item.img}" style="width:100%;height:100%;object-fit:cover" alt="">`:item.em}</div>
+    s.innerHTML=`${item.img?`<div class="sheet-photo" id="sheetPic"><img src="${item.img}" alt="${esc(item.ar+' — '+item.en)}"></div>`:''}<div style="display:flex;gap:16px;align-items:center;margin-bottom:16px">${item.img?'':`<div id="sheetPic" style="width:104px;height:104px;border-radius:50%;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 4px var(--paper),0 0 0 7px var(--sand);display:grid;place-items:center;background:var(--cream);font-size:52px">${item.em}</div>`}
       <div><h2 style="font-size:30px;color:var(--brown)">${L(item)}</h2><div class="muted" style="font-size:13px;font-weight:700">${AR()?item.en:item.ar}</div>${item.d?`<p class="muted" style="margin:4px 0 0;font-size:14px">${L(item.d)}</p>`:''}${item.ppl?`<span class="tag teal">👥 ${tr('تكفي','Feeds')} ${item.ppl}</span>`:''}</div></div>
     ${item.v?`<div class="field"><span class="flabel">${tr('اختار الحجم','Choose size')}</span><div class="seg" data-g="v">${item.v.map(x=>`<button class="${o.v===x.k?'on':''}" data-v="${x.k}">${L(x)}<small>${money(x.p)}</small></button>`).join('')}</div>
       <div class="muted" style="font-size:12px;margin-top:6px;font-weight:700">🍽️ ${satiety(v.f)[1]}</div></div>`:''}
