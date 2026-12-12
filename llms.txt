@@ -7,6 +7,15 @@
 - Website: https://aboqoura.com/ (Arabic menu with photos and prices) · Facebook: https://www.facebook.com/aboqoura
 - Prices are in Egyptian pounds (EGP). Payment: cash, card or mobile wallet.
 
+## Pages
+
+- [كبابجي حدائق أكتوبر](https://aboqoura.com/kababgy-hadayek-october)
+- [منيو أبو قورة بالأسعار](https://aboqoura.com/menu)
+- [المشويات](https://aboqoura.com/grills)
+- [صواني العزومات](https://aboqoura.com/trays)
+- [الطواجن والفتة](https://aboqoura.com/tagines)
+- [مناطق التوصيل](https://aboqoura.com/delivery)
+
 ## Delivery areas (109)
 
 Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farther areas).

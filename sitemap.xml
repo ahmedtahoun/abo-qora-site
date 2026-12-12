@@ -55,4 +55,10 @@
     <image:image><image:loc>https://aboqoura.com/assets/dishes/sa8.jpg</image:loc></image:image>
     <image:image><image:loc>https://aboqoura.com/assets/dishes/sa11.jpg</image:loc></image:image>
   </url>
+  <url><loc>https://aboqoura.com/kababgy-hadayek-october</loc></url>
+  <url><loc>https://aboqoura.com/menu</loc></url>
+  <url><loc>https://aboqoura.com/grills</loc></url>
+  <url><loc>https://aboqoura.com/trays</loc></url>
+  <url><loc>https://aboqoura.com/tagines</loc></url>
+  <url><loc>https://aboqoura.com/delivery</loc></url>
 </urlset>
