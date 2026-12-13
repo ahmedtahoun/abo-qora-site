@@ -1216,7 +1216,7 @@ function finalize(paid){
   const note=($('#rnote')?.value??CO.riderNote).trim();
   S.cart.forEach(l=>{l.price=unit(BY[l.id],l.o);if(l.o.offer&&!offerLive(l.o))delete l.o.offer});
   const o={id:'AQ-'+Math.floor(1000+Math.random()*9000),at:Date.now(),lines:JSON.parse(JSON.stringify(S.cart)),...T,mode:CO.mode,pay:CO.pay,paid:!!paid,addr,time:CO.time==='asap'?null:fmtSlot(CO.slot),when:CO.time==='asap'?null:CO.slot,rating:0,
-    riderNote:note,kitchenNote:u.kitchenNote||'',pgEarned:LOYALTY?Math.floor(T.total/10):0};
+    riderNote:note,kitchenNote:u.kitchenNote||'',cashWith:CO.pay==='cash'&&CO.mode==='delivery'&&CO.cash&&CO.cash!=='exact'?+(CO.cash==='custom'?CO.cashCustom:CO.cash)||null:null,pgEarned:LOYALTY?Math.floor(T.total/10):0};
   if(CO.saveNote)u.riderNote=note;
   u.pigeons=Math.max(0,(u.pigeons||0)-T.pgUsed+o.pgEarned);
   const why=[];if(CFG.confirmFirstCash&&first&&CO.pay==='cash')why.push('أول طلب للعميل وكاش');if(CFG.confirmAbove&&T.total>=CFG.confirmAbove)why.push(`طلب كبير (${waMoney(T.total)})`);
@@ -1592,7 +1592,7 @@ document.addEventListener('click',e=>{if(e.target.closest('[data-install]')){e.p
 if(isStandalone()&&!inst.installed){inst.installed=true;saveInst();setTimeout(()=>toast(tr('أهلاً بيك في تطبيق أبو قورة 🔥','Welcome to the Abo Qora app 🔥')),1200)}
 if('serviceWorker' in navigator&&location.protocol!=='file:')addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
 syncInstallLinks();
-setTimeout(()=>askInstall('first'),3500);
+if(!IS_LIVE)setTimeout(()=>askInstall('first'),3500); // live: don't cover the menu on a first visit; it's offered after an order instead
 applyLang();route();
 setInterval(refreshHeader,2000);
 </script>

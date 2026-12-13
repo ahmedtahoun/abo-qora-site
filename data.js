@@ -255,7 +255,7 @@ function waOrderSummary(o,u,BY){
     '━━━━━━━━━━',...o.lines.map(line),'━━━━━━━━━━',
     `الحساب: ${waMoney(o.sub)}`,`التوصيل: ${o.fee?waMoney(o.fee):'ببلاش'}`,
     ...(o.disc?[`خصم الكود: −${waMoney(o.disc)}`]:[]),...(o.pgVal?[`خصم الحمام: −${waMoney(o.pgVal)}`]:[]),
-    `💰 *الإجمالي: ${waMoney(o.total)}*`,pay,
+    `💰 *الإجمالي: ${waMoney(o.total)}*`,pay,...(o.cashWith>o.total?[`💵 هيدفع بـ ${waMoney(o.cashWith)} — جهّز باقي ${waMoney(o.cashWith-o.total)}`]:[]),
     ...(o.kitchenNote?[`⚠️ للمطبخ: ${o.kitchenNote}`]:[]),...(o.riderNote?[`📝 للطيار: ${o.riderNote}`]:[])].join('\n')}
 /* short confirmation for the customer, in their language */
 function waCustomerConfirm(o,u,BY,lang){
