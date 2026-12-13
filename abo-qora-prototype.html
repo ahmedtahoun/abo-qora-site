@@ -654,7 +654,7 @@ footer.site img{width:90px;border-radius:50%;box-shadow:0 0 0 4px var(--sand)}
     <div><b data-t="🎈 للأطفال|🎈 For kids"></b><p><a href="#/kids" data-t="أبو قورة كيدز — ألعاب|Abo Qora Kids — games"></a></p></div>
     <div id="footApp"><b data-t="📲 التطبيق|📲 App"></b><p><a href="#" data-install data-t="حمّل أبو قورة على موبايلك|Add Abo Qora to your phone"></a></p></div>
     <div><b data-t="📄 السياسات|📄 Policies"></b><p><a href="#/policy/terms" data-policy="terms" data-t="الشروط والأحكام|Terms"></a> · <a href="#/policy/privacy" data-policy="privacy" data-t="الخصوصية|Privacy"></a> · <a href="#/policy/refund" data-policy="refund" data-t="الاسترجاع والإلغاء|Refunds"></a></p></div>
-  </div><p style="opacity:.75;font-size:13px" data-t="نموذج أولي — الدفع والطلبات للتجربة فقط|Prototype — payments and orders are simulated"></p></footer>
+  </div><p id="protoNote" style="opacity:.75;font-size:13px" data-t="نموذج أولي — الدفع والطلبات للتجربة فقط|Prototype — payments and orders are simulated"></p></footer>
 
 <div class="dock" id="dock">
   <div class="tray" id="trayDisc" title="tray"></div>
@@ -971,12 +971,12 @@ function openLogin(next,prePhone){
     openSheet(`${H2(tr('أهلاً بيك في أبو قورة 👋','Welcome to Abo Qora 👋'))}<p class="muted" style="margin:4px 0 18px">${tr('اكتب رقم موبايلك — لو ليك حساب هتدخل بكلمة السر، ولو جديد هنعملك حساب في دقيقة.','Enter your mobile — returning customers log in with a password, new ones sign up in a minute.')}</p>
       <div class="field"><label for="ph">${tr('رقم الموبايل','Mobile number')}</label><input id="ph" inputmode="tel" maxlength="17" placeholder="01xxxxxxxxx" dir="ltr" autocomplete="tel" value="${esc(pre)}" style="font-size:18px;letter-spacing:1px"></div>
       <div id="authErr" style="color:var(--red);font-size:13px;min-height:18px;font-weight:700"></div><button class="btn btn-red" style="width:100%" id="phGo">${tr('كمّل','Continue')}</button>
-      <div style="margin-top:14px;padding:10px 12px;border:1.5px dashed var(--gold);border-radius:12px;font-size:13px;text-align:center" class="muted">🧪 ${tr('نسخة تجريبية — مفيش رسايل حقيقية بتتبعت.','Demo version — no real messages are sent.')} <button class="link" id="phDemo" type="button">${tr('استخدم رقم تجريبي','Use a demo number')}</button></div>`);
+      ${IS_LIVE?'':`<div style="margin-top:14px;padding:10px 12px;border:1.5px dashed var(--gold);border-radius:12px;font-size:13px;text-align:center" class="muted">🧪 ${tr('نسخة تجريبية — مفيش رسايل حقيقية بتتبعت.','Demo version — no real messages are sent.')} <button class="link" id="phDemo" type="button">${tr('استخدم رقم تجريبي','Use a demo number')}</button></div>`}`);
     setTimeout(()=>$('#ph')&&$('#ph').focus(),300);
     const go=()=>{const p=normPhone($('#ph').value);if(!phoneOk(p)){$('#authErr').textContent=tr('اكتب رقم مصري صحيح (11 رقم يبدأ بـ 010/011/012/015)','Enter a valid Egyptian number (11 digits, starting 010/011/012/015)');return}
       S.users[p]?(S.users[p].pass?loginStep(p):claimStep(p)):signupStep(p)};
     $('#phGo').onclick=go;$('#ph').onkeydown=e=>e.key==='Enter'&&go();
-    $('#phDemo').onclick=()=>{$('#ph').value=demoPhone();$('#authErr').textContent='';go()};
+    $('#phDemo')&&($('#phDemo').onclick=()=>{$('#ph').value=demoPhone();$('#authErr').textContent='';go()});
   };
   const loginStep=p=>{const u=S.users[p];
     $('#sheet').innerHTML=`${H2(tr('أهلاً تاني يا ','Welcome back, ')+esc(u.name.split(' ')[0])+' 👋')}<p class="muted" style="margin:4px 0 16px"><span dir="ltr">${p}</span> · <button class="link" id="chg">${tr('مش رقمي','Not my number')}</button></p>
@@ -1113,7 +1113,7 @@ function totals(){const sub=cartSub(),di=deliveryInfo(),fee=CO.mode==='pickup'||
 function renderCheckout(){
   const u=me();if(!u){if(cartCount())renderGuest();else location.hash='#/';return}
   if(!cartCount()){$('#checkout').innerHTML=`<div class="empty"><div style="font-size:60px">🍽️</div><h2 style="color:var(--brown)">${tr('طلبك فاضي','Your order is empty')}</h2><a class="btn btn-red" href="#/" style="margin-top:14px">${tr('ارجع للمنيو','Back to menu')}</a></div>`;return}
-  if(!CO.pay)CO.pay=u.lastPay||'cash';if(!CO.wallet)CO.wallet=u.phone;
+  if(!CO.pay)CO.pay=u.lastPay||'cash';if(IS_LIVE)CO.pay='cash';if(!CO.wallet)CO.wallet=u.phone;
   if(!CO.noteInit){CO.noteInit=1;if(!CO.riderNote&&u.riderNote)CO.riderNote=u.riderNote}
   const T=totals(),lead=leadFor(T.sub),groups=bookableSlots(Date.now(),CFG,lead),allSlots=groups.flatMap(g=>g.slots),canNow=openNow();
   if(!canNow&&CO.time==='asap')CO.time='later';
@@ -1132,11 +1132,11 @@ function renderCheckout(){
           <small style="display:block;margin-top:6px">⏱️ ${T.sub>=CFG.bigOrder?tr(`الطلبات الكبيرة محتاجة ${hoursAr(CFG.bigLeadMin)} تحضير على الأقل`,`Large orders need at least ${CFG.bigLeadMin/60}h to prepare`):tr(`أقرب معاد بعد ${CFG.leadMin} دقيقة`,`Earliest slot is ${CFG.leadMin} min from now`)} · ${tr('لحد','up to')} ${CFG.preDays} ${tr('أيام قدام','days ahead')}</small>`
           :`<small style="color:var(--red);font-weight:800;display:block;margin-top:8px">${tr('مفيش مواعيد متاحة الأيام الجاية','No slots available in the coming days')}</small>`):''}</div></div></div>
     <div class="panel"><h2><span class="n">3</span> ${tr('هتدفع إزاي؟','How will you pay?')}</h2>
-      <div class="opt ${CO.pay==='card'?'on':''}" data-pay="card"><span class="radio"></span><span class="ic">💳</span><div class="t"><b>${tr('كارت — فيزا / ماستركارد / ميزة','Card — Visa / Mastercard / Meeza')}</b><small>${tr('دفع آمن عن طريق Paymob','Secure payment via Paymob')}</small></div></div>
+      ${IS_LIVE?'':`<div class="opt ${CO.pay==='card'?'on':''}" data-pay="card"><span class="radio"></span><span class="ic">💳</span><div class="t"><b>${tr('كارت — فيزا / ماستركارد / ميزة','Card — Visa / Mastercard / Meeza')}</b><small>${tr('دفع آمن عن طريق Paymob','Secure payment via Paymob')}</small></div></div>
       ${CO.pay==='card'?`<div class="pay-extra"><div class="secure">🔒 ${tr('هتتحول لصفحة دفع Paymob الآمنة. بيانات الكارت مش بتتسجل عندنا.','You\'ll be sent to Paymob\'s secure page. We never store card details.')}</div></div>`:''}
       <div class="opt ${CO.pay==='wallet'?'on':''}" data-pay="wallet"><span class="radio"></span><span class="ic">📱</span><div class="t"><b>${tr('محفظة إلكترونية','Mobile wallet')}</b><small>${tr('فودافون كاش · اتصالات كاش · أورانج كاش · WE Pay — عن طريق Paymob','Vodafone Cash · Etisalat Cash · Orange Cash · WE Pay — via Paymob')}</small></div></div>
       ${CO.pay==='wallet'?`<div class="pay-extra"><label class="flabel">${tr('رقم المحفظة','Wallet number')}</label><input id="wal" dir="ltr" inputmode="tel" maxlength="17" value="${esc(CO.wallet)}"><div class="secure">📲 ${tr('هيوصلك طلب تأكيد على موبايلك تدخل فيه الـ PIN.','You\'ll get a prompt on your phone to enter your PIN.')}</div></div>`:''}
-      <div class="opt ${CO.pay==='cash'?'on':''}" data-pay="cash"><span class="radio"></span><span class="ic">💵</span><div class="t"><b>${CO.mode==='pickup'?tr('كاش في الفرع','Cash at the branch'):tr('كاش عند الاستلام','Cash on delivery')}</b><small>${tr('ادفع لما الأكل يوصلك','Pay when your food arrives')}</small></div></div>
+      `}<div class="opt ${CO.pay==='cash'?'on':''}" data-pay="cash"><span class="radio"></span><span class="ic">💵</span><div class="t"><b>${CO.mode==='pickup'?tr('كاش في الفرع','Cash at the branch'):tr('كاش عند الاستلام','Cash on delivery')}</b><small>${tr('ادفع لما الأكل يوصلك','Pay when your food arrives')}</small></div></div>
       ${CO.pay==='cash'&&CO.mode==='delivery'?`<div class="pay-extra"><span class="flabel">${tr('هتدفع بكام؟ عشان الطيار يجهز الباقي','Paying with? So the rider brings change')}</span><div class="cash-chips">${[['exact',tr('المبلغ مظبوط','Exact amount')],...[500,1000,2000,5000].filter(v=>v>T.total).slice(0,2).map(v=>[String(v),money(v)]),['custom',tr('مبلغ تاني','Other')]].map(([k,l])=>`<button class="chip ${CO.cash===k?'on':''}" data-cash="${k}">${l}</button>`).join('')}</div>${CO.cash==='custom'?`<input id="cashC" style="margin-top:8px" inputmode="numeric" value="${esc(CO.cashCustom)}">`:''}${CO.cash!=='exact'&&cashVal>T.total?`<div class="secure">💡 ${tr('الطيار هيجيبلك باقي','The rider will bring change of')} ${money(cashVal-T.total)}</div>`:''}</div>`:''}
     </div>
     <div class="panel"><h2>📝 ${tr('ملاحظة للطيار','Note for the rider')}</h2><input id="rnote" placeholder="${tr('مثلاً: الجرس بايظ، كلمني أول ما توصل','e.g. Doorbell is broken, call me')}" value="${esc(CO.riderNote)}">
@@ -1146,7 +1146,7 @@ function renderCheckout(){
   <div class="sticky-side"><div class="panel"><h2>🍽️ ${tr('طلبك','Your order')}</h2>
     ${S.cart.map(l=>`<div class="sumrow"><span>${l.qty} × ${L(BY[l.id])}${variant(BY[l.id],l.o)?` <span class="muted">(${L(variant(BY[l.id],l.o))})</span>`:''}</span><span>${money(unit(BY[l.id],l.o)*l.qty)}</span></div>`).join('')}
     <button class="chip" style="margin:8px 0" id="editTray">✏️ ${tr('عدّل الطلب','Edit order')}</button>
-    <div style="display:flex;gap:8px;margin:10px 0"><input id="promo" placeholder="${tr('كود خصم','Promo code')}" value="${esc(CO.promo)}"><button class="btn btn-ghost" id="promoGo">${tr('تطبيق','Apply')}</button></div>
+    ${IS_LIVE?'':`<div style="display:flex;gap:8px;margin:10px 0"><input id="promo" placeholder="${tr('كود خصم','Promo code')}" value="${esc(CO.promo)}"><button class="btn btn-ghost" id="promoGo">${tr('تطبيق','Apply')}</button></div>`}
     <hr style="border:0;border-top:1.5px dashed var(--line);margin:12px 0">
     <div class="sumrow"><span class="muted">${tr('الحساب','Subtotal')}</span><span>${money(T.sub)}</span></div>
     <div class="sumrow"><span class="muted">${tr('التوصيل','Delivery')}</span><span>${T.fee?money(T.fee):`<span style="color:var(--green);font-weight:800">${tr('ببلاش','Free')}</span>`}</span></div>
@@ -1154,8 +1154,8 @@ function renderCheckout(){
     ${!LOYALTY?'':T.pgMax>0?`<div class="pg-toggle ${CO.usePg?'on':''}" id="pgT"><span class="sw"></span><span style="flex:1">🕊️ ${tr(`استخدم ${Math.ceil(T.pgMax/PG_RATE)} حمامة من رصيدك (${u.pigeons})`,`Use ${Math.ceil(T.pgMax/PG_RATE)} of your ${u.pigeons} pigeons`)}</span><b>− ${money(T.pgMax)}</b></div>`:`<div class="secure">🕊️ ${tr(`هتكسب ${Math.floor(T.total/10)} حمامة من الطلب ده`,`You'll earn ${Math.floor(T.total/10)} pigeons on this order`)}</div>`}
     <div class="sumrow total"><span>${tr('الإجمالي','Total')}</span><span>${money(T.total)}</span></div>
     <div id="coErr" style="color:var(--red);font-size:13px;min-height:18px;margin-top:6px;font-weight:700"></div>
-    <button class="btn btn-red" style="width:100%;padding:16px;font-size:17px" id="placeOrder">${CO.pay==='cash'?tr('اطلب دلوقتي','Place order'):tr('ادفع واطلب','Pay & order')} · ${money(T.total)}</button>
-    <div class="secure" style="justify-content:center">🔒 ${tr('مدفوعاتك محمية · تقدر تلغي خلال دقيقتين','Payments protected · cancel within 2 minutes')}</div>
+    <button class="btn btn-red" style="width:100%;padding:16px;font-size:17px" id="placeOrder">${IS_LIVE?'📲 '+tr('ابعت الطلب على واتساب','Send order on WhatsApp'):CO.pay==='cash'?tr('اطلب دلوقتي','Place order'):tr('ادفع واطلب','Pay & order')} · ${money(T.total)}</button>
+    <div class="secure" style="justify-content:center">${IS_LIVE?'📲 '+tr('هيفتحلك واتساب والطلب مكتوب جاهز — دوس «إرسال» عشان يوصل المطعم','WhatsApp opens with your order written out — tap Send so it reaches the restaurant'):'🔒 '+tr('مدفوعاتك محمية · تقدر تلغي خلال دقيقتين','Payments protected · cancel within 2 minutes')}</div>
   </div></div></div>`;
   const c=$('#checkout'),keep=()=>{const r=$('#rnote');if(r)CO.riderNote=r.value};
   $('#mode').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;keep();CO.mode=b.dataset.v;renderCheckout()};
@@ -1174,7 +1174,7 @@ function renderCheckout(){
   $('#saveNote')&&($('#saveNote').onclick=()=>{keep();CO.saveNote=!CO.saveNote;renderCheckout()});
   $('#pgT')&&($('#pgT').onclick=()=>{keep();CO.usePg=!CO.usePg;renderCheckout()});
   $('#editTray').onclick=openDrawer;
-  $('#promoGo').onclick=()=>{keep();CO.promo=$('#promo').value.trim().toUpperCase();const pr=PROMOS.find(p=>p.active&&p.code.toUpperCase()===CO.promo);CO.disc=pr?pr.pct/100:0;toast(CO.disc?tr(`🎉 خصم ${Math.round(CO.disc*100)}% اتطبق`,`🎉 ${Math.round(CO.disc*100)}% off applied`):tr('الكود ده مش شغال','Code not valid'));renderCheckout()};
+  $('#promoGo')&&($('#promoGo').onclick=()=>{keep();CO.promo=$('#promo').value.trim().toUpperCase();const pr=PROMOS.find(p=>p.active&&p.code.toUpperCase()===CO.promo);CO.disc=pr?pr.pct/100:0;toast(CO.disc?tr(`🎉 خصم ${Math.round(CO.disc*100)}% اتطبق`,`🎉 ${Math.round(CO.disc*100)}% off applied`):tr('الكود ده مش شغال','Code not valid'));renderCheckout()});
   $('#placeOrder').onclick=placeOrder;
   if(CO.mode==='delivery'&&!u.addresses.length)setTimeout(()=>openAddress(null,renderCheckout),350);
 }
@@ -1222,6 +1222,7 @@ function finalize(paid){
   const why=[];if(CFG.confirmFirstCash&&first&&CO.pay==='cash')why.push('أول طلب للعميل وكاش');if(CFG.confirmAbove&&T.total>=CFG.confirmAbove)why.push(`طلب كبير (${waMoney(T.total)})`);
   if(why.length){o.needConfirm=true;o.confirmWhy=why.join(' + ')}
   u.orders.unshift(o);u.lastPay=CO.pay;S.cart=[];save();CO=CO0();location.hash='#/track/'+o.id;if(!u.pass)setTimeout(openSaveAccount,1800);setTimeout(()=>askInstall('order'),3000);
+  if(IS_LIVE){o.waUrl=waLink(LIVE.wa,waOrderSummary(o,u,BY));save();const w=window.open(o.waUrl,'_blank');if(!w)location.href=o.waUrl;return}
   /* WhatsApp: summary to the restaurant + confirmation to the customer (simulated outbox) */
   const WA=M.wa,msgs=[];
   if(WA.notifyRestaurant)msgs.push({to:WA.restaurant,toName:'المطعم',kind:'restaurant',orderId:o.id,text:waOrderSummary(o,u,BY)});
@@ -1263,6 +1264,17 @@ function renderTrack(id){
     $('#restoreBtn').onclick=()=>{o.lines.forEach(l=>{if(!BY[l.id])return;const ex=S.cart.find(x=>x.k===l.k);ex?ex.qty+=l.qty:S.cart.push({...l,o:{...l.o}})});save();location.hash='#/';setTimeout(openDrawer,350)};
     return;
   }
+  if(IS_LIVE){
+    const callWa=`<a class="btn btn-ghost" href="tel:17641">📞 17641</a><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/2${LIVE.wa}">💬 ${tr('كلمنا واتساب','WhatsApp us')}</a>`;
+    $('#track').innerHTML=head+`<div class="panel" style="text-align:center"><div style="font-size:56px">📲</div>
+      <h2 style="justify-content:center;font-size:28px">${tr('خطوة أخيرة: ابعت الطلب على واتساب','Last step: send the order on WhatsApp')}</h2>
+      <p class="muted" style="margin:4px 0 14px">${tr('الطلب بيوصل المطعم لما تدوس «إرسال» في واتساب. لو مافتحش، دوس الزرار ده:','The order reaches the restaurant when you tap Send in WhatsApp. If it didn\'t open, tap this:')}</p>
+      <a class="btn btn-red" style="width:100%;max-width:420px;padding:16px;font-size:17px" target="_blank" rel="noopener" href="${esc(o.waUrl||waLink(LIVE.wa,waOrderSummary(o,u,BY)))}">📲 ${tr('ابعت الطلب على واتساب','Send order on WhatsApp')}</a>
+      <p style="margin:16px 0 6px;font-weight:800;color:var(--brown)">${o.time?tr(`طلبك متجدول: ${o.time} 🗓️`,`Scheduled: ${o.time} 🗓️`):tr('المطعم هيرد عليك على واتساب يأكد الطلب ويبدأ على طول 🔥','The restaurant will reply on WhatsApp to confirm, then start right away 🔥')}</p>
+      <p class="muted" style="font-size:13px">${tr('عايز تغيّر أو تلغي؟ كلمنا:','Need to change or cancel? Contact us:')}</p>
+      <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:8px">${callWa}</div></div>
+      <div class="co"><div>${receiptHTML(o)}</div><div class="panel"><h2>${o.mode==='pickup'?'🏪 '+tr('استلام من الفرع','Pickup'):'📍 '+tr('التوصيل لـ','Delivering to')}</h2>${o.addr?`<b>${L(LBL[o.addr.label]||LBL.other)}</b><div class="muted" style="font-size:14px">${esc(addrLine(o.addr))}</div>`:''}${o.riderNote?`<div class="secure">📝 ${esc(o.riderNote)}</div>`:''}</div></div>`;
+    return}
   const st=orderStage(o),el=Date.now()-o.at,left=Math.max(1,Math.round(o.eta*(1-el/DUR_ALL)));
   const canCancel=st===0&&(o.time?(o.when?o.when-Date.now()>CFG.schedCancelMin*60000:true):el<CANCEL_MS),secs=Math.ceil((CANCEL_MS-el)/1000);
   const waitCall=o.needConfirm&&!o.confirmedAt&&o.stage==null;
@@ -1460,6 +1472,7 @@ setInterval(()=>{let expired=false;$$('[data-cd]').forEach(el=>{const left=+el.d
 function renderFooter(){const H=CFG.hours,fmtT=t=>{const[h,m]=hm(t);return fmtClock(new Date(2000,0,1,h,m).getTime())};
   const groups=[];H.forEach((h,d)=>{const k=h.open?fmtT(h.from)+' – '+fmtT(h.to):tr('مقفول','Closed');const g=groups.at(-1);if(g&&g.k===k)g.to=d;else groups.push({k,from:d,to:d})});
   $('#footHours').innerHTML=groups.map(g=>{const D=AR()?DAY_AR:DAY_EN;return`${D[g.from]}${g.to!==g.from?' – '+D[g.to]:''}: ${g.k}`}).join('<br>');
+  if(IS_LIVE)$('#protoNote')?.remove();
   const waOk=/^01[0125]\d{8}$/.test(M.wa.restaurant||'')&&M.wa.restaurant!=='01000000000';$('#footWaWrap').hidden=!waOk;if(waOk)$('#footWa').href='https://wa.me/2'+M.wa.restaurant}
 const POLICY={
  terms:{t:['الشروط والأحكام','Terms & Conditions'],b:[['الطلبات','Orders','الطلب بيتأكد لما يوصلك تأكيد على واتساب أو مكالمة من المطعم. الأسعار شاملة الضريبة ومكتوبة بالجنيه المصري.','An order is confirmed once you get a WhatsApp message or call from us. Prices include VAT, in EGP.'],['التوصيل','Delivery','الوقت المكتوب تقديري وممكن يزيد وقت الزحمة أو الجو. التوصيل للمناطق المذكورة بس.','Times are estimates and may vary at peak hours. Delivery covers listed areas only.'],['العروض والأكواد','Offers & codes','العروض لفترة وكمية محدودة، ومينفعش تتجمع مع بعض إلا لو مكتوب كده.','Offers are limited in time and quantity and can\'t be combined unless stated.']]},

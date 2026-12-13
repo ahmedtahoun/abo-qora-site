@@ -5,9 +5,9 @@ Published copy of the clickable prototype for **Abo Qora Kababgy**, served by Cl
 repository secret `CLOUDFLARE_API_TOKEN`).
 
 - `index.html`: the ordering site
-- `admin.html`: the admin panel (demo logins on its sign-in screen)
 
-Payments and WhatsApp messages are simulated. Data stays in the visitor's browser.
+Demo mode: payments and WhatsApp messages are simulated, and data stays in the visitor's browser.
+Live mode (`LIVE.wa` set in `data.js`): every order opens WhatsApp to the restaurant with the order written out; cash only.
 
 > Don't edit this repo directly. It's generated from the private `abo-qora` repo by `npm run publish:site`
 > (its `deploy/site/` folder holds this README, `wrangler.jsonc`, `.assetsignore` and the workflow).

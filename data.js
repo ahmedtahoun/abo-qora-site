@@ -188,6 +188,7 @@ function patchItem(x,A){const o=(A.items||{})[x.id];if(!o)return x;const {v:vp,.
   if(vp&&x.v)y.v=x.v.map(v=>({...v,p:vp[v.k]??v.p}));return y}
 /* forAdmin=true returns hidden items too */
 function buildMenu(A,forAdmin){
+  if(IS_LIVE&&!forAdmin)A={offers:[],promos:[],settings:{autoAdvance:false},wa:{restaurant:LIVE.wa}};
   const added=(A.added||[]).map(a=>it({...a}));
   const all=[...ITEMS0,...added].map(x=>patchItem(x,A)),saw=SAWANI0.map(x=>patchItem(x,A));
   const vis=i=>forAdmin||!i.hidden;
@@ -229,6 +230,14 @@ function offerSold(of,users){let n=0;Object.values(users||{}).forEach(u=>(u.orde
    Live: the server sends them via the WhatsApp Business (Cloud) API.
    ========================================================= */
 const WA_LS='aboqora_wa_v1';
+/* LIVE ORDERS (WhatsApp) — put the restaurant's WhatsApp number here (01xxxxxxxxx) to take real orders.
+   Empty = demo mode. When it's set, the public site:
+   • sends every order to this number on WhatsApp (the customer's WhatsApp opens with the order written out; they press Send)
+   • takes cash only (no Paymob yet), hides promo codes and the sample offers, and drops every "demo" note
+   • ignores settings saved by the demo admin panel in the visitor's browser */
+const LIVE={wa:'01152334664'};
+const IS_LIVE=/^01[0125]\d{8}$/.test(LIVE.wa);
+const waLink=(num,text)=>'https://wa.me/2'+num+'?text='+encodeURIComponent(text);
 const DEFAULT_WA={restaurant:'01000000000',notifyRestaurant:true,confirmCustomer:true,statusUpdates:true};
 function loadWA(){try{return JSON.parse(localStorage.getItem(WA_LS))||[]}catch(e){return[]}}
 function pushWA(msgs){const box=loadWA();msgs.forEach(m=>box.unshift({id:'m'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),at:Date.now(),status:'sent',...m}));
