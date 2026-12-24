@@ -7,7 +7,8 @@
   "compatibility_date": "2026-12-01",
   // html_handling none: pages keep their exact addresses (/admin.html, /index.html), as on the old host;
   // worker.js answers "/" with index.html.
-  "assets": { "directory": ".", "binding": "ASSETS", "html_handling": "none" },
+  // llms.txt and sitemap.xml go through the worker, which rebuilds them once the owner has edited the menu.
+  "assets": { "directory": ".", "binding": "ASSETS", "html_handling": "none", "run_worker_first": ["/llms.txt", "/sitemap.xml"] },
   "workers_dev": true,
   // Orders, visits and shop controls (panel.js): one Durable Object with its own SQLite database, on the free plan.
   "durable_objects": { "bindings": [{ "name": "PANEL", "class_name": "Panel" }] },

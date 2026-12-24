@@ -4,4 +4,8 @@
 wrangler.jsonc
 worker.js
 panel.js
+menu-edit.js
+menu-data.js
+pages.js
+seo.js
 README.md

@@ -186,15 +186,21 @@ const PHOTOS={"chick":"assets/dishes/chick.jpg","duck":"assets/dishes/duck.jpg",
 ITEMS0.forEach(i=>{if(PHOTOS[i.id])i.img=PHOTOS[i.id]});
 function patchItem(x,A){const o=(A.items||{})[x.id];if(!o)return x;const {v:vp,...rest}=o;const y={...x,...rest};
   if(vp&&x.v)y.v=x.v.map(v=>({...v,p:vp[v.k]??v.p}));return y}
+/* The owner's edits from the dashboard on top of the menu above. Also runs on the server (copied by scripts/gen-menu-data.mjs), so it uses nothing from outside. */
+function mergeMenu(B,M){M=M||{};const P=M.items||{},fix=i=>P[i.id]?{...i,...P[i.id]}:i,A=(M.added||[]).map(a=>({tags:[],add:[],f:1,em:'🍽️',...a})),areas={...B.areas};
+  for(const[k,v]of Object.entries(M.areas||{})){if(v)areas[k]={...areas[k],...v};else delete areas[k]}
+  return{items:[...B.items.map(fix),...A.filter(i=>i.cat!=='sawani')],sawani:[...B.sawani.map(fix),...A.filter(i=>i.cat==='sawani')],areas}}
 /* forAdmin=true returns hidden items too */
 function buildMenu(A,forAdmin){
-  if(IS_LIVE&&!forAdmin){const s=globalThis.STORE||{};   // open/closed, busy and sold-out come from the restaurant's dashboard (store.js)
-    A={offers:[],promos:[],settings:{autoAdvance:false,open:s.open!==false,closedMsg:s.msg||'',busyExtra:+s.busy||0},items:Object.fromEntries((s.out||[]).map(id=>[id,{out:true}])),wa:{restaurant:LIVE.wa}}}
+  let I=ITEMS0,T=SAWANI0,R=AREAS0;
+  if(IS_LIVE&&!forAdmin){const s=globalThis.STORE||{},m=s.menu||{};   // open/closed, busy, sold-out and the owner's edits come from the restaurant's dashboard (store.js)
+    try{const x=mergeMenu({items:ITEMS0,sawani:SAWANI0,areas:AREAS0},m);I=x.items;T=x.sawani;R=x.areas;Object.entries(m.extras||{}).forEach(([k,p])=>{if(ADD[k])ADD[k].p=p});if(/^01[0125]\d{8}$/.test(m.wa||''))LIVE.wa=m.wa}catch(e){console.error(e)}
+    A={offers:[],promos:[],settings:{...m.settings,autoAdvance:false,open:s.open!==false,closedMsg:s.msg||'',busyExtra:+s.busy||0},items:Object.fromEntries((s.out||[]).map(id=>[id,{out:true}])),wa:{restaurant:LIVE.wa}}}
   const added=(A.added||[]).map(a=>it({...a}));
-  const all=[...ITEMS0,...added].map(x=>patchItem(x,A)),saw=SAWANI0.map(x=>patchItem(x,A));
+  const all=[...I,...added].map(x=>patchItem(x,A)),saw=T.map(x=>patchItem(x,A));
   const vis=i=>forAdmin||!i.hidden;
   return{items:all.filter(vis),sawani:saw.filter(vis),hiddenAll:[...all,...saw].filter(i=>i.hidden),
-    areas:A.areas||AREAS0,settings:{...DEFAULT_SETTINGS,...(A.settings||{})},promos:A.promos||DEFAULT_PROMOS,
+    areas:A.areas||R,settings:{...DEFAULT_SETTINGS,...(A.settings||{})},promos:A.promos||DEFAULT_PROMOS,
     offers:A.offers||[],wa:{...DEFAULT_WA,...(A.wa||{})}};
 }
 

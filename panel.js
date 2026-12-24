@@ -2,13 +2,16 @@
 // Public:  POST /api/order   a copy of each order, sent as the customer's WhatsApp opens (WhatsApp itself is unchanged)
 //          GET  /api/order-status?key=…   what the customer's own order page shows
 //          POST /api/v       one visit or one step (dish opened, tray, checkout, call…); no cookies, no IP stored
-//          GET  /store.js    open/closed, busy, sold-out dishes: read by the site before the menu is drawn
+//          GET  /store.js    open/closed, busy, sold-out dishes and the owner's menu edits: read by the site before the menu is drawn
+//          GET  /u/….jpg     dish photos the owner uploaded
 // Staff:   /api/admin/…      needs the cookie from POST /api/admin/login
 // Secrets (Cloudflare, never in git): OWNER_PASSWORD (everything), STAFF_PASSWORD (orders and sold-out only, optional),
 //          TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (alerts, optional).
 import { DurableObject } from 'cloudflare:workers';
+import { BASE, mergeMenu } from './menu-data.js';
+import { edit } from './menu-edit.js';
 
-const MIN = 60000, DAY = 86400000, LATE_MIN = 5;
+const MIN = 60000, DAY = 86400000, LATE_MIN = 5, MAX_PHOTO = 600000, KEEP_EDITS = 30;
 export const STATUS = { new: 'جديد', confirmed: 'اتأكد', kitchen: 'بيتحضّر', out: 'خرج للتوصيل', done: 'اتسلم', cancelled: 'اتلغى' };
 const OPEN = "('new','confirmed','kitchen','out')";
 const STEP = { visit: 1, item: 2, cart: 4, checkout: 8, order: 16, call: 32, whatsapp: 64 };
@@ -36,9 +39,10 @@ export async function panel(req, env, url, ctx) {
   const p = url.pathname;
   if (p === '/store.js') {
     let s = {};
-    try { s = await store(env).shop(); } catch (e) { console.error('store.js', e); } // the menu must open even if this fails
+    try { s = await store(env).shop(true); } catch (e) { console.error('store.js', e); } // the menu must open even if this fails
     return new Response(`window.STORE=${JSON.stringify(s).replace(/</g, '\\u003c')};`, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   }
+  if (p.startsWith('/u/')) return photo(req, env, url, ctx);
   if (!p.startsWith('/api/')) return null;
   if (req.method === 'POST' && !sameSite(req, url)) return json({ ok: false, error: 'origin' }, 403);
 
@@ -70,6 +74,31 @@ export async function panel(req, env, url, ctx) {
   }
   if (p.startsWith('/api/admin/')) return admin(req, env, url);
   return json({ ok: false, error: 'not found' }, 404);
+}
+
+// A photo's address is new for every upload, so it can be kept forever: by phones, and by Cloudflare near them.
+async function photo(req, env, url, ctx) {
+  const id = url.pathname.match(/^\/u\/([0-9a-f]{16})\.jpg$/)?.[1], none = () => new Response('Not found', { status: 404 });
+  if (!id || !['GET', 'HEAD'].includes(req.method)) return none();
+  const key = new Request(url.origin + url.pathname), hit = await caches.default.match(key);
+  if (hit) return hit;
+  const data = await store(env).photo(id);
+  if (!data) return none();
+  const r = new Response(data, { headers: { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' } });
+  ctx.waitUntil(caches.default.put(key, r.clone()));
+  return r;
+}
+
+// The menu as customers see it now, for the search pages (worker.js). null while the owner hasn't changed anything.
+let seen = { mv: 0 };
+export async function liveMenu(env) {
+  const got = await store(env).menuSince(seen.mv);
+  if (!got.mv) return null;
+  if (got.menu) {
+    const m = mergeMenu(BASE, got.menu), shown = (i) => !i.hidden;
+    seen = { mv: got.mv, made: {}, data: { ITEMS0: m.items.filter(shown), SAWANI0: m.sawani.filter(shown), CATS: BASE.cats, AREAS0: m.areas, hours: got.menu.settings?.hours } };
+  }
+  return seen;
 }
 
 // Where a visitor came from: a tagged link first, then the app they're in, then the site that sent them.
@@ -143,6 +172,15 @@ async function admin(req, env, url) {
   if (p === 'store') return json(post ? await s.setShop((await body(req)) || {}) : await s.shop());
   if (role !== 'owner') return json({ ok: false, error: 'owner only' }, 403);
   if (p === 'stats') return json(await s.stats(days));
+  if (p === 'menu') { if (!post) return json(await s.menuForOwner()); const b = await body(req); return json(b ? await s.editMenu(b) : { ok: false, error: 'مش مفهوم.' }); }
+  if (p === 'photo' && post) {
+    const size = Number(req.headers.get('content-length')) || 0;
+    if (size > MAX_PHOTO) return json({ ok: false, error: 'الصورة كبيرة.' }, 413);
+    const data = await req.arrayBuffer(), h = new Uint8Array(data.slice(0, 3));
+    if (data.byteLength > MAX_PHOTO) return json({ ok: false, error: 'الصورة كبيرة.' }, 413);
+    if (h[0] !== 0xff || h[1] !== 0xd8 || h[2] !== 0xff) return json({ ok: false, error: 'الملف ده مش صورة.' }, 400);
+    return json(await s.addPhoto(data));
+  }
   if (p === 'test-alert' && post) return json(await s.testAlert());
   if (p === 'export') return new Response('\ufeff' + (await s.csv(days)), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="aboqoura-orders-${cairoDay(Date.now())}.csv"`, 'cache-control': 'no-store' } });
   return json({ ok: false, error: 'not found' }, 404);
@@ -162,6 +200,8 @@ export class Panel extends DurableObject {
       CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
       CREATE TABLE IF NOT EXISTS visits (day TEXT, vid TEXT, at INTEGER, src TEXT, page TEXT, dev TEXT, city TEXT, country TEXT, steps INTEGER, hits INTEGER, PRIMARY KEY (day, vid));
       CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+      CREATE TABLE IF NOT EXISTS edits (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, what TEXT, before TEXT);
+      CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, at INTEGER, data BLOB);
     `);
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
@@ -227,17 +267,49 @@ export class Panel extends DurableObject {
   }
 
   // ---------- open / closed, busy, sold out ----------
-  shop() { return { open: true, msg: '', busy: 0, out: [], ...this.get('shop', {}) }; }
+  // `mv` goes up with every menu edit, so an open page knows its prices are old. The edits themselves only go out in /store.js.
+  shop(withMenu = false) { const mv = this.get('mv', 0); return { open: true, msg: '', busy: 0, out: [], ...this.get('shop', {}), mv, ...(withMenu && mv ? { menu: this.get('menu', {}) } : {}) }; }
   setShop(b) {
-    const s = this.shop();
+    const { mv, ...s } = this.shop();
     if (typeof b.open === 'boolean') s.open = b.open;
     if ('msg' in b) s.msg = str(b.msg, 120);
     if ('busy' in b) s.busy = [0, 15, 30, 45, 60].includes(Number(b.busy)) ? Number(b.busy) : 0;
     if (typeof b.id === 'string' && /^[\w-]{1,30}$/.test(b.id)) s.out = b.out ? [...new Set([...s.out, b.id])].slice(0, 300) : s.out.filter((x) => x !== b.id);
     if (b.clearOut) s.out = [];
     this.set('shop', s);
-    return { ok: true, ...s };
+    return { ok: true, ...s, mv };
   }
+
+  // ---------- the menu: what the owner changed, on top of data.js ----------
+  menuSince(mv) { const now = this.get('mv', 0); return now === mv ? { mv } : { mv: now, menu: this.get('menu', {}) }; }
+  menuForOwner() { return { ok: true, menu: this.get('menu', {}), last: this.one('SELECT at, what FROM edits ORDER BY id DESC LIMIT 1') || null }; }
+  editMenu(b) {
+    const menu = this.get('menu', {});
+    let next;
+    if (b.op === 'undo') {
+      const e = this.one('SELECT id, before FROM edits ORDER BY id DESC LIMIT 1');
+      if (!e) return { ok: false, error: 'مفيش تعديل يترجع.' };
+      next = { menu: JSON.parse(e.before) };
+      this.sql.exec('DELETE FROM edits WHERE id=?', e.id);
+    } else {
+      next = edit(menu, b, BASE, mergeMenu, 'n' + crypto.randomUUID().slice(0, 8));
+      if (next.error) return { ok: false, error: next.error };
+      const img = b.dish?.img;
+      if (/^u\//.test(img || '') && !this.one('SELECT 1 AS x FROM photos WHERE id=?', img.slice(2, -4))) return { ok: false, error: 'الصورة ما اترفعتش، جرّب تاني.' };
+      this.sql.exec('INSERT INTO edits(at,what,before) VALUES(?,?,?)', Date.now(), next.what, JSON.stringify(menu));
+      this.sql.exec('DELETE FROM edits WHERE id<=(SELECT MAX(id) FROM edits)-?', KEEP_EDITS);
+    }
+    this.set('menu', next.menu);
+    this.set('mv', this.get('mv', 0) + 1);
+    return { ...this.menuForOwner(), id: next.id };
+  }
+  addPhoto(data) {
+    if (this.one('SELECT COUNT(*) AS n FROM photos').n >= 2000) return { ok: false, error: 'مساحة الصور خلصت.' };
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    this.sql.exec('INSERT INTO photos(id,at,data) VALUES(?,?,?)', id, Date.now(), data);
+    return { ok: true, img: `u/${id}.jpg` };
+  }
+  photo(id) { return this.one('SELECT data FROM photos WHERE id=?', id)?.data || null; }
 
   // ---------- numbers ----------
   stats(days) {
