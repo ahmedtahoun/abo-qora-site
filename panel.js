@@ -5,7 +5,7 @@
 //          GET  /store.js    open/closed, busy, sold-out dishes and the owner's menu edits: read by the site before the menu is drawn
 //          GET  /u/….jpg     dish photos the owner uploaded
 // Staff:   /api/admin/…      needs the cookie from POST /api/admin/login
-// Secrets (Cloudflare, never in git): OWNER_PASSWORD (everything), STAFF_PASSWORD (follow orders, and add them when the owner allows it; optional),
+// Secrets (Cloudflare, never in git): OWNER_PASSWORD (everything), STAFF_PASSWORD (follow orders; add them and mark dishes sold out only when the owner allows each; optional),
 //          TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (alerts, optional).
 import { DurableObject } from 'cloudflare:workers';
 import { BASE, mergeMenu } from './menu-data.js';
@@ -176,6 +176,11 @@ async function admin(req, env, url, ctx) {
     if (r.isNew) ctx.waitUntil(s.alertNew(r.n));
     return json(r.ok ? { ok: true, code: r.code } : r);
   }
+  // Sold-out dishes on their own, so staff who may mark them still can't reach anything else about the shop.
+  if (p === 'soldout') {
+    if (role !== 'owner' && !(await s.staffCanSell())) return json({ ok: false, error: 'الإدارة قافلة الأصناف للموظفين.' }, 403);
+    return json(await s.soldOut(post ? (await body(req)) || {} : null));
+  }
   if (role !== 'owner') return json({ ok: false, error: 'owner only' }, 403); // staff: orders only
   if (p === 'store') return json(await s.ownerShop(post ? (await body(req)) || {} : null));
   if (p === 'stats') return json(await s.stats(days));
@@ -274,7 +279,7 @@ export class Panel extends DurableObject {
       ? this.all("SELECT * FROM orders WHERE code LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' ORDER BY n DESC LIMIT 60", like, like, like)
       : this.all(`SELECT * FROM orders WHERE status IN ${OPEN} OR day=? ORDER BY n DESC LIMIT 300`, day);
     const t = this.one("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS sales FROM orders WHERE day=? AND test=0 AND status!='cancelled'", day);
-    return { now: Date.now(), orders: rows.map((r) => this.out(r)), canAdd: role === 'owner' || this.staffCanAdd(), today: role === 'owner' ? t : { n: t.n } };
+    return { now: Date.now(), orders: rows.map((r) => this.out(r)), canAdd: role === 'owner' || this.staffCanAdd(), canOut: role === 'owner' || this.staffCanSell(), today: role === 'owner' ? t : { n: t.n } };
   }
   move(n, status, reason, by) {
     if (!(status in STATUS)) return { ok: false, error: 'status' };
@@ -292,9 +297,16 @@ export class Panel extends DurableObject {
   shop(withMenu = false) { const mv = this.get('mv', 0); return { open: true, msg: '', busy: 0, out: [], ...this.get('shop', {}), mv, ...(withMenu && mv ? { menu: this.get('menu', {}) } : {}) }; }
   // Kept apart from the shop's settings, because those are public in /api/store.
   staffCanAdd() { return this.get('staffAdd', false); }
+  staffCanSell() { return this.get('staffOut', false); }
+  soldOut(b) {
+    if (b && (typeof b.id !== 'string' || typeof b.out !== 'boolean')) return { ok: false, error: 'مش مفهوم.' };
+    if (b) this.setShop({ id: b.id, out: b.out });
+    return { ok: true, out: this.shop().out, menu: this.get('menu', {}) };
+  }
   ownerShop(b) {
     if (typeof b?.staffAdd === 'boolean') this.set('staffAdd', b.staffAdd);
-    return { ...(b ? this.setShop(b) : this.shop()), staffAdd: this.staffCanAdd() };
+    if (typeof b?.staffOut === 'boolean') this.set('staffOut', b.staffOut);
+    return { ...(b ? this.setShop(b) : this.shop()), staffAdd: this.staffCanAdd(), staffOut: this.staffCanSell() };
   }
   setShop(b) {
     const { mv, ...s } = this.shop();

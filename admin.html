@@ -83,7 +83,7 @@ header small{font:700 14px Cairo,sans-serif;background:rgba(255,255,255,.16);bor
 <div id="e-more" hidden></div></section>
 <section id="v-shop" hidden><div class="grid"><div class="panel sw" id="shop"></div><div class="panel"><h2>الأصناف اللي خلصت</h2><p class="mute">دوس «خلص» والصنف يتقفل على الموقع خلال دقيقة، من غير ما يتمسح.</p><label class="mute" for="dq">دوّر على صنف</label><input id="dq" type="search" autocomplete="off"><div id="dishes"></div></div></div></section>
 </main>
-<nav aria-label="الأقسام"><button data-v="orders" aria-current="page">الطلبات<span class="badge" id="nb" hidden></span></button><button data-v="stats" id="nstats">الأرقام</button><button data-v="edit" id="nedit">تعديل الموقع</button><button data-v="shop">فتح وقفل</button></nav>
+<nav aria-label="الأقسام"><button data-v="orders" aria-current="page">الطلبات<span class="badge" id="nb" hidden></span></button><button data-v="stats" id="nstats">الأرقام</button><button data-v="edit" id="nedit">تعديل الموقع</button><button data-v="shop" id="nshop">فتح وقفل</button></nav>
 </div>
 <dialog id="cancel"><form method="dialog"><h2>تلغي الطلب ليه؟</h2><label class="mute" for="why">السبب</label><select id="why"><option>العميل ما ردش</option><option>العميل لغى</option><option>برة منطقة التوصيل</option><option>الصنف خلص</option><option>طلب متكرر</option><option>طلب وهمي</option><option>سبب تاني</option></select><button value="yes" style="background:var(--red)">الغي الطلب</button><button value="" class="ghost">رجوع</button></form></dialog>
 <dialog id="edit"><form novalidate></form></dialog><datalist id="sizes"></datalist>
@@ -146,7 +146,7 @@ function draw(){
   if(!q){const b=$('#nb');b.hidden=!fresh.length;b.textContent=fresh.length;document.title=(fresh.length?`(${fresh.length}) `:'')+'لوحة أبو قورة'}}
 async function load(){
   clearTimeout(timer);const q=$('#q').value.trim();
-  try{const d=await api('orders'+(q?'?q='+encodeURIComponent(q):''));off=d.now-Date.now();data=d;role=d.role;$('nav').hidden=role!=='owner';$('#madd').hidden=!d.canAdd;$('#who').textContent=role==='owner'?'الإدارة':'الموظفين';draw();
+  try{const d=await api('orders'+(q?'?q='+encodeURIComponent(q):''));off=d.now-Date.now();data=d;role=d.role;setNav(d.canOut);$('#madd').hidden=!d.canAdd;$('#who').textContent=role==='owner'?'الإدارة':'الموظفين';draw();
     if(!q){const fresh=d.orders.filter((o)=>o.status==='new'),ids=new Set(d.orders.map((o)=>o.n));if(known){const add=fresh.filter((o)=>!known.has(o.n));if(add.length)ring(add[0])}known=ids;if(fresh.length&&known)beep()}
     $('#toast').textContent==='مفيش اتصال، بحاول تاني…'&&($('#toast').hidden=true)}
   catch(e){if(e===0)return;toast('مفيش اتصال، بحاول تاني…')}
@@ -189,16 +189,21 @@ async function stats(){
 
 // ---------- shop ----------
 let shop=null;
-async function setShop(b){const d=await api('store',b).catch(()=>null);if(d?.ok){shop=d;drawShop();toast('اتحفظ ✅')}else toast('ما اتحفظش، جرّب تاني.')}
+async function setShop(b){const d=await api(role==='owner'?'store':'soldout',b).catch((e)=>e===0?0:null);if(d===0)return;if(d?.ok){gotShop(d);toast('اتحفظ ✅')}else{toast(d?.error||'ما اتحفظش، جرّب تاني.');if(shop)drawShop()}}
+// Staff see this page only when the owner allows it, and only the sold-out list on it.
+const gotShop=(d)=>{if(role!=='owner')ed={menu:d.menu};shop=d;drawShop()};
+function setNav(can){const own=role==='owner';$('nav').hidden=!own&&!can;$('#nstats').hidden=$('#nedit').hidden=!own;$('#shop').hidden=!own;$('#nshop').textContent=own?'فتح وقفل':'أصناف خلصت';if(!own&&view!=='orders'&&!(can&&view==='shop'))show('orders')}
 function drawShop(){
+  if(role!=='owner')return drawDishes();
   $('#shop').innerHTML=`<h2>استقبال الطلبات</h2><p><b class="${shop.open?'up':'down'}">${shop.open?'🟢 الموقع بيستقبل طلبات':'🔴 الموقع واقف، مفيش أي طلبات جديدة'}</b></p><button id="tog" class="${shop.open?'danger':''}">${shop.open?'وقّف الطلبات دلوقتي':'افتح الطلبات'}</button>
   <label class="mute" for="msg">الوقف بيقفل كل الطلبات، حتى المتجدولة. رسالة تظهر للعميل (اختياري)</label><input id="msg" maxlength="120" value="${esc(shop.msg)}" placeholder="مثال: زحمة شديدة، راجعين الساعة 9"><button class="ghost" id="msgs">احفظ الرسالة</button>
   <h3>زحمة؟ زوّد وقت التوصيل</h3><div class="seg">${[0,15,30,45,60].map((m)=>`<button data-b="${m}" aria-pressed="${m===shop.busy}">${m?'+'+m+' دقيقة':'عادي'}</button>`).join('')}</div>
-  <h3>الموظفين يسجّلوا طلبات؟</h3><p class="mute">طلبات التليفون والواتساب والفرع. لو مقفول، الموظف بيستقبل الطلبات ويتابعها بس.</p><div class="seg"><button data-sa="1" aria-pressed="${!!shop.staffAdd}">مسموح</button><button data-sa="" aria-pressed="${!shop.staffAdd}">مقفول</button></div>`;
-  $('#tog').onclick=()=>setShop({open:!shop.open});$('#msgs').onclick=()=>setShop({msg:$('#msg').value});document.querySelectorAll('[data-b]').forEach((b)=>b.onclick=()=>setShop({busy:+b.dataset.b}));document.querySelectorAll('[data-sa]').forEach((b)=>b.onclick=()=>setShop({staffAdd:!!b.dataset.sa}));drawDishes()}
+  <h3>الموظفين يسجّلوا طلبات؟</h3><p class="mute">طلبات التليفون والواتساب والفرع. لو مقفول، الموظف بيستقبل الطلبات ويتابعها بس.</p><div class="seg"><button data-sa="1" aria-pressed="${!!shop.staffAdd}">مسموح</button><button data-sa="" aria-pressed="${!shop.staffAdd}">مقفول</button></div>
+  <h3>الموظفين يقفلوا الصنف اللي خلص؟</h3><p class="mute">يعلّموا «خلص» ويرجّعوا الصنف بس. الأسعار وفتح الموقع وقفله بيفضلوا للإدارة.</p><div class="seg"><button data-so="1" aria-pressed="${!!shop.staffOut}">مسموح</button><button data-so="" aria-pressed="${!shop.staffOut}">مقفول</button></div>`;
+  $('#tog').onclick=()=>setShop({open:!shop.open});$('#msgs').onclick=()=>setShop({msg:$('#msg').value});document.querySelectorAll('[data-b]').forEach((b)=>b.onclick=()=>setShop({busy:+b.dataset.b}));document.querySelectorAll('[data-sa]').forEach((b)=>b.onclick=()=>setShop({staffAdd:!!b.dataset.sa}));document.querySelectorAll('[data-so]').forEach((b)=>b.onclick=()=>setShop({staffOut:!!b.dataset.so}));drawDishes()}
 const DISHES=()=>dishes().filter((i)=>!i.hidden).map((i)=>i.cat==='sawani'?{...i,ar:'صينية '+i.ar}:i),fold=(s)=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
 function drawDishes(){const q=fold($('#dq').value.trim()),out=new Set(shop.out),a=DISHES().filter((i)=>q?fold(i.ar).includes(q):out.has(i.id)).slice(0,40);
-  $('#dishes').innerHTML=(q||a.length?'':'<p class="mute" style="padding:12px 0">كل الأصناف متاحة. اكتب اسم الصنف اللي خلص.</p>')+(q&&!a.length?'<p class="mute" style="padding:12px 0">مفيش صنف بالاسم ده.</p>':'')+a.map((i)=>`<div class="dish ${out.has(i.id)?'off':''}"><span>${esc(i.ar)}</span><button class="${out.has(i.id)?'':'danger'}" data-id="${esc(i.id)}" data-out="${out.has(i.id)?0:1}">${out.has(i.id)?'رجّعه':'خلص'}</button></div>`).join('')+(out.size?'<button class="ghost" style="margin-top:10px;width:100%" data-clear="1">رجّع كل الأصناف</button>':'')}
+  $('#dishes').innerHTML=(q||a.length?'':'<p class="mute" style="padding:12px 0">كل الأصناف متاحة. اكتب اسم الصنف اللي خلص.</p>')+(q&&!a.length?'<p class="mute" style="padding:12px 0">مفيش صنف بالاسم ده.</p>':'')+a.map((i)=>`<div class="dish ${out.has(i.id)?'off':''}"><span>${esc(i.ar)}</span><button class="${out.has(i.id)?'':'danger'}" data-id="${esc(i.id)}" data-out="${out.has(i.id)?0:1}">${out.has(i.id)?'رجّعه':'خلص'}</button></div>`).join('')+(out.size&&role==='owner'?'<button class="ghost" style="margin-top:10px;width:100%" data-clear="1">رجّع كل الأصناف</button>':'')}
 $('#dq').oninput=drawDishes;$('#dishes').onclick=(e)=>{const b=e.target.closest('button');if(!b)return;b.disabled=true;setShop(b.dataset.clear?{clearOut:true}:{id:b.dataset.id,out:b.dataset.out==='1'})};
 
 // ---------- editing the site (owner only) ----------
@@ -325,7 +330,7 @@ $('#man form').onsubmit=async(e)=>{e.preventDefault();const b=$('#msave'),v=(id)
   $('#man').close();toast(`الطلب ${d.code} اتسجل ✅`);$('#q').value='';load()};
 $('#madd').onclick=openManual;
 
-function show(v){view=v;for(const k of['orders','stats','edit','shop'])$('#v-'+k).hidden=k!==v;document.querySelectorAll('nav button').forEach((b)=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);if(v==='stats')stats();if(v==='edit')loadEdit();if(v==='shop')api('store').then(async(d)=>{shop=d;if(role==='owner'&&!ed){const m=await api('menu').catch(()=>null);if(m?.ok)ed=m}drawShop()}).catch(()=>{})}
+function show(v){view=v;for(const k of['orders','stats','edit','shop'])$('#v-'+k).hidden=k!==v;document.querySelectorAll('nav button').forEach((b)=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);if(v==='stats')stats();if(v==='edit')loadEdit();if(v==='shop'&&role!=='owner')return void api('soldout').then((d)=>d.ok?gotShop(d):toast(d.error)).catch((e)=>{if(e!==0)toast('ما فتحش، جرّب تاني.')});if(v==='shop')api('store').then(async(d)=>{shop=d;if(role==='owner'&&!ed){const m=await api('menu').catch(()=>null);if(m?.ok)ed=m}drawShop()}).catch(()=>{})}
 $('nav').onclick=(e)=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden)load()});
 async function start(){$('#login').hidden=true;$('#app').hidden=false;known=null;show('orders');await load()}
