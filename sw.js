@@ -2,7 +2,7 @@
    Pages and scripts: network first, so every deploy shows up immediately;
    the cached copy is only used when the phone is offline.
    Images and fonts: served from cache, refreshed in the background. */
-const VERSION = 'aq-v7';
+const VERSION = 'aq-v8';
 const SHELL = ['/', '/index.html', '/data.js', '/kids.js', '/manifest.json', '/assets/logo_circle.jpg', '/assets/icons/icon-192.png'];
 
 self.addEventListener('install', (e) => {
@@ -28,6 +28,8 @@ self.addEventListener('fetch', (e) => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
+  // The dashboard and its data are never kept on a phone.
+  if (sameOrigin && (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin'))) return;
   if (!sameOrigin && !isStatic(url)) return;
 
   if (isStatic(url)) {

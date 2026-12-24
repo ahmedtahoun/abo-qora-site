@@ -1,0 +1,326 @@
+// Orders, visits and shop controls for aboqoura.com, behind /admin. Everything lives in one Durable Object (SQLite, free plan).
+// Public:  POST /api/order   a copy of each order, sent as the customer's WhatsApp opens (WhatsApp itself is unchanged)
+//          GET  /api/order-status?key=…   what the customer's own order page shows
+//          POST /api/v       one visit or one step (dish opened, tray, checkout, call…); no cookies, no IP stored
+//          GET  /store.js    open/closed, busy, sold-out dishes: read by the site before the menu is drawn
+// Staff:   /api/admin/…      needs the cookie from POST /api/admin/login
+// Secrets (Cloudflare, never in git): OWNER_PASSWORD (everything), STAFF_PASSWORD (orders and sold-out only, optional),
+//          TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (alerts, optional).
+import { DurableObject } from 'cloudflare:workers';
+
+const MIN = 60000, DAY = 86400000, LATE_MIN = 5;
+export const STATUS = { new: 'جديد', confirmed: 'اتأكد', kitchen: 'بيتحضّر', out: 'خرج للتوصيل', done: 'اتسلم', cancelled: 'اتلغى' };
+const OPEN = "('new','confirmed','kitchen','out')";
+const STEP = { visit: 1, item: 2, cart: 4, checkout: 8, order: 16, call: 32, whatsapp: 64 };
+const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
+const str = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n);
+const num = (v, max = 1e6) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n >= 0 && n <= max ? n : 0; };
+const egp = (n) => Math.round(n).toLocaleString('en-US') + ' ج.م';
+// The restaurant's day runs 5 AM to 5 AM in Cairo, so an order at 1 AM belongs to the evening before.
+const cairoDay = (ts) => new Date(ts - 5 * 3600000).toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' });
+const cairoHour = (ts) => Number(new Date(ts).toLocaleString('en-US', { timeZone: 'Africa/Cairo', hour: 'numeric', hourCycle: 'h23' }));
+const daysBack = (n, now = Date.now()) => cairoDay(now - (n - 1) * DAY);
+
+// ---------- requests ----------
+const store = (env) => env.PANEL.get(env.PANEL.idFromName('main'));
+const ip = (req) => req.headers.get('cf-connecting-ip') || 'local';
+const allowed = async (limiter, key) => !limiter || (await limiter.limit({ key })).success;
+const sameSite = (req, url) => { const o = req.headers.get('origin'); return !o || o === url.origin || /^https:\/\/(www\.)?aboqoura\.com$/.test(o); };
+async function body(req, max = 20000) {
+  const t = await req.text();
+  if (t.length > max) return null;
+  try { const b = JSON.parse(t); return b && typeof b === 'object' ? b : null; } catch { return null; }
+}
+
+export async function panel(req, env, url, ctx) {
+  const p = url.pathname;
+  if (p === '/store.js') {
+    let s = {};
+    try { s = await store(env).shop(); } catch (e) { console.error('store.js', e); } // the menu must open even if this fails
+    return new Response(`window.STORE=${JSON.stringify(s).replace(/</g, '\\u003c')};`, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
+  }
+  if (!p.startsWith('/api/')) return null;
+  if (req.method === 'POST' && !sameSite(req, url)) return json({ ok: false, error: 'origin' }, 403);
+
+  if (p === '/api/store') return json(await store(env).shop());
+  if (p === '/api/order' && req.method === 'POST') {
+    if (!(await allowed(env.ORDER_LIMIT, ip(req)))) return json({ ok: false, error: 'too many' }, 429);
+    const o = cleanOrder(await body(req));
+    if (!o) return json({ ok: false, error: 'bad order' }, 400);
+    o.vid = await visitor(req, env);
+    o.test = (await session(req, env)) ? 1 : 0; // an order placed from a signed-in staff phone is a test: kept, never counted
+    const r = await store(env).addOrder(o);
+    if (r.isNew) ctx.waitUntil(store(env).alertNew(r.n));
+    return json({ ok: true });
+  }
+  if (p === '/api/order-status') {
+    const key = url.searchParams.get('key') || '';
+    const s = /^[\w-]{16,64}$/.test(key) ? await store(env).statusOf(key) : null;
+    return s ? json(s) : json({ ok: false }, 404);
+  }
+  if (p === '/api/v' && req.method === 'POST') {
+    const ua = req.headers.get('user-agent') || '';
+    if (!ua || /bot|crawl|spider|slurp|preview|headless|lighthouse|facebookexternalhit|whatsapp\/|curl|python/i.test(ua)) return json({ ok: true });
+    if (await session(req, env)) return json({ ok: true }); // staff looking at their own site aren't visitors
+    if (!(await allowed(env.VISIT_LIMIT, ip(req)))) return json({ ok: true });
+    const b = await body(req, 2000);
+    if (!b || !(b.t in STEP) || b.t === 'order') return json({ ok: false }, 400);
+    await store(env).hit({ vid: await visitor(req, env), step: STEP[b.t], src: source(b), page: str(b.p, 60) || '/', dev: /ipad|tablet/i.test(ua) ? 'tablet' : /mobi|android|iphone/i.test(ua) ? 'mobile' : 'desktop', city: str(req.cf?.city, 60), country: str(req.cf?.country, 2) });
+    return json({ ok: true });
+  }
+  if (p.startsWith('/api/admin/')) return admin(req, env, url);
+  return json({ ok: false, error: 'not found' }, 404);
+}
+
+// Where a visitor came from: a tagged link first, then the app they're in, then the site that sent them.
+export function source(b) {
+  const u = str(b.u, 40).toLowerCase(), h = str(b.r, 100).toLowerCase(), a = str(b.a, 20).toLowerCase(), all = `${u} ${a} ${h}`;
+  for (const [k, re] of [['instagram', /instagram|^ig\b/], ['tiktok', /tiktok|musical/], ['facebook', /facebook|fb\.|^fb\b|messenger/], ['whatsapp', /whatsapp|wa\.me/],
+    ['ai', /chatgpt|openai|perplexity|gemini|claude|copilot/], ['google', /google|gsa/], ['search', /bing|yahoo|duckduckgo|yandex/], ['qr', /^qr|menu-qr/]]) if (re.test(all)) return k;
+  if (u) return u.replace(/[^\w-]/g, '').slice(0, 24) || 'other';
+  return h && !/aboqoura\.com|localhost|127\.0\.0\.1/.test(h) ? 'other' : 'direct';
+}
+
+// The visitor's number for one day only: a hash with a random word that is thrown away the next day, so it can't be traced back.
+async function visitor(req, env) {
+  const salt = await store(env).salt();
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}|${ip(req)}|${req.headers.get('user-agent')}`));
+  return [...new Uint8Array(h)].slice(0, 9).map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function cleanOrder(b) {
+  if (!b || !/^AQ-\d{4}$/.test(b.id) || !/^[\w-]{16,64}$/.test(b.key || '')) return null;
+  const phone = str(b.phone, 20), name = str(b.name, 80);
+  if (!/^01[0125]\d{8}$/.test(phone) || !name) return null;
+  const items = (Array.isArray(b.items) ? b.items : []).slice(0, 80).map((i) => ({ id: str(i?.id, 30), n: str(i?.n, 200), q: num(i?.q, 999), p: num(i?.p, 100000), note: str(i?.note, 200) })).filter((i) => i.n && i.q);
+  if (!items.length) return null;
+  const pickup = b.mode === 'pickup', sub = num(b.sub), fee = num(b.fee), total = num(b.total), geo = (v, m) => (Math.abs(Number(v)) <= m && v !== null && v !== '' ? Number(v) : null);
+  if (!total || (!pickup && !str(b.address, 300))) return null;
+  return {
+    code: b.id, key: b.key, name, phone, mode: pickup ? 'pickup' : 'delivery', area: pickup ? '' : str(b.area, 60), address: pickup ? '' : str(b.address, 300), landmark: str(b.landmark, 200),
+    lat: geo(b.lat, 90), lng: geo(b.lng, 180), items, sub, fee, total, cash_with: num(b.cashWith), time: str(b.time, 80), when_ts: num(b.when, 4e12) || null,
+    kitchen: str(b.kitchen, 300), rider: str(b.rider, 300), lang: b.lang === 'en' ? 'en' : 'ar',
+    // The browser did the sum; if it doesn't add up, staff are told to check it.
+    odd: Math.abs(items.reduce((s, i) => s + i.p * i.q, 0) - sub) > 1 || Math.abs(sub + fee - total) > 1 ? 1 : 0,
+  };
+}
+
+// ---------- staff sign-in: a signed cookie; changing the password signs everyone out ----------
+const COOKIE = '__Host-aq';
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
+async function sign(text, password) {
+  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode('aq-panel:' + password), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  return hex(await crypto.subtle.sign('HMAC', k, new TextEncoder().encode(text)));
+}
+const same = (a, b) => { let d = a.length ^ b.length; for (let i = 0; i < a.length; i++) d |= a.charCodeAt(i) ^ b.charCodeAt(i % (b.length || 1)); return d === 0; };
+const passwordOf = (env, role) => (role === 'owner' ? env.OWNER_PASSWORD : role === 'staff' ? env.STAFF_PASSWORD : '');
+export async function session(req, env) {
+  const c = (req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-aq=(owner|staff)\.(\d+)\.([0-9a-f]{64})/);
+  if (!c || Number(c[2]) < Date.now()) return null;
+  const pw = passwordOf(env, c[1]);
+  return pw && same(await sign(`${c[1]}.${c[2]}`, pw), c[3]) ? c[1] : null;
+}
+
+async function admin(req, env, url) {
+  const p = url.pathname.slice('/api/admin/'.length), post = req.method === 'POST';
+  if (p === 'login' && post) {
+    if (!env.OWNER_PASSWORD) return json({ ok: false, error: 'setup' }, 503);
+    if (!(await allowed(env.LOGIN_LIMIT, ip(req)))) return json({ ok: false, error: 'wait' }, 429);
+    const given = str((await body(req, 1000))?.password, 200);
+    // Compared as signatures, so the time it takes says nothing about how much was right.
+    const mine = await sign('login', given), owner = same(mine, await sign('login', env.OWNER_PASSWORD));
+    const staff = !!env.STAFF_PASSWORD && same(mine, await sign('login', env.STAFF_PASSWORD));
+    if (!given || (!owner && !staff)) return json({ ok: false, error: 'wrong' }, 401);
+    const role = owner ? 'owner' : 'staff', t = `${role}.${Date.now() + 30 * DAY}`;
+    return json({ ok: true, role }, 200, { 'set-cookie': `${COOKIE}=${t}.${await sign(t, passwordOf(env, role))}; Path=/; Max-Age=${30 * 86400}; HttpOnly; Secure; SameSite=Strict` });
+  }
+  if (p === 'logout' && post) return json({ ok: true }, 200, { 'set-cookie': `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` });
+  const role = await session(req, env);
+  if (!role) return json({ ok: false, error: 'login', setup: !env.OWNER_PASSWORD }, 401);
+  const s = store(env), days = Math.min(400, Math.max(1, num(url.searchParams.get('days')) || 1));
+  if (p === 'orders') return json({ ok: true, role, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), ...(await s.board(str(url.searchParams.get('q'), 40))) });
+  if (p === 'order' && post) { const b = await body(req); return json(await s.move(num(b?.n, 1e9), str(b?.status, 12), str(b?.reason, 120), role)); }
+  if (p === 'store') return json(post ? await s.setShop((await body(req)) || {}) : await s.shop());
+  if (role !== 'owner') return json({ ok: false, error: 'owner only' }, 403);
+  if (p === 'stats') return json(await s.stats(days));
+  if (p === 'test-alert' && post) return json(await s.testAlert());
+  if (p === 'export') return new Response('\ufeff' + (await s.csv(days)), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="aboqoura-orders-${cairoDay(Date.now())}.csv"`, 'cache-control': 'no-store' } });
+  return json({ ok: false, error: 'not found' }, 404);
+}
+
+// ---------- storage ----------
+export class Panel extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`
+      CREATE TABLE IF NOT EXISTS orders (n INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE NOT NULL, code TEXT NOT NULL, at INTEGER NOT NULL, day TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'new', log TEXT NOT NULL DEFAULT '[]', reason TEXT, name TEXT, phone TEXT, mode TEXT, area TEXT, address TEXT, landmark TEXT, lat REAL, lng REAL,
+        items TEXT, sub INTEGER, fee INTEGER, total INTEGER, cash_with INTEGER, time TEXT, when_ts INTEGER, kitchen TEXT, rider TEXT, lang TEXT, src TEXT, odd INTEGER, test INTEGER DEFAULT 0, late INTEGER DEFAULT 0);
+      CREATE INDEX IF NOT EXISTS orders_day ON orders(day);
+      CREATE INDEX IF NOT EXISTS orders_phone ON orders(phone);
+      CREATE INDEX IF NOT EXISTS orders_status ON orders(status);
+      CREATE TABLE IF NOT EXISTS visits (day TEXT, vid TEXT, at INTEGER, src TEXT, page TEXT, dev TEXT, city TEXT, country TEXT, steps INTEGER, hits INTEGER, PRIMARY KEY (day, vid));
+      CREATE TABLE IF NOT EXISTS kv (k TEXT PRIMARY KEY, v TEXT);
+    `);
+  }
+  all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  one(q, ...a) { return this.all(q, ...a)[0]; }
+  get(k, d = null) { const r = this.one('SELECT v FROM kv WHERE k=?', k); return r ? JSON.parse(r.v) : d; }
+  set(k, v) { this.sql.exec('INSERT INTO kv(k,v) VALUES(?,?) ON CONFLICT(k) DO UPDATE SET v=excluded.v', k, JSON.stringify(v)); }
+
+  salt() {
+    const day = cairoDay(Date.now()), s = this.get('salt');
+    if (s?.day === day) return s.w;
+    const w = crypto.randomUUID();
+    this.set('salt', { day, w });
+    return w;
+  }
+
+  // ---------- visits: one row per visitor per day; `steps` remembers how far they got ----------
+  hit(h) {
+    this.sql.exec(`INSERT INTO visits(day,vid,at,src,page,dev,city,country,steps,hits) VALUES(?,?,?,?,?,?,?,?,?,1)
+      ON CONFLICT(day,vid) DO UPDATE SET steps=steps|excluded.steps, hits=hits+(excluded.steps=1)`,
+      cairoDay(Date.now()), h.vid, Date.now(), h.src, h.page, h.dev, h.city, h.country, h.step | 1);
+  }
+
+  // ---------- orders ----------
+  async addOrder(o) {
+    const had = this.one('SELECT n FROM orders WHERE key=?', o.key);
+    if (had) return { n: had.n, isNew: false };
+    const now = Date.now(), day = cairoDay(now), v = this.one('SELECT src FROM visits WHERE day=? AND vid=?', day, o.vid);
+    if (v && !o.test) this.sql.exec('UPDATE visits SET steps=steps|? WHERE day=? AND vid=?', STEP.order, day, o.vid);
+    const n = this.one(`INSERT INTO orders(key,code,at,day,name,phone,mode,area,address,landmark,lat,lng,items,sub,fee,total,cash_with,time,when_ts,kitchen,rider,lang,src,odd,test)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING n`,
+      o.key, o.code, now, day, o.name, o.phone, o.mode, o.area, o.address, o.landmark, o.lat, o.lng, JSON.stringify(o.items), o.sub, o.fee, o.total, o.cash_with, o.time, o.when_ts, o.kitchen, o.rider, o.lang, v?.src || 'direct', o.odd, o.test).n;
+    const at = await this.ctx.storage.getAlarm();
+    if (!at) await this.ctx.storage.setAlarm(now + LATE_MIN * MIN);
+    return { n, isNew: true };
+  }
+  statusOf(key) { const r = this.one('SELECT status, reason FROM orders WHERE key=?', key); return r ? { ok: true, status: r.status, reason: r.reason || '' } : null; }
+  out(r) {
+    const past = this.one("SELECT COUNT(*) AS c FROM orders WHERE phone=? AND n<? AND test=0 AND status!='cancelled'", r.phone, r.n).c;
+    const o = { ...r };
+    delete o.key; // the customer's own link to this order
+    delete o.late;
+    return { ...o, items: JSON.parse(r.items), log: JSON.parse(r.log), past };
+  }
+  // The board: everything still open, plus today's finished orders. With `q`: a search over every order.
+  board(q) {
+    const day = cairoDay(Date.now());
+    const like = `%${q.replace(/[\\%_]/g, '\\$&').slice(0, 20)}%`;
+    const rows = q
+      ? this.all("SELECT * FROM orders WHERE code LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' ORDER BY n DESC LIMIT 60", like, like, like)
+      : this.all(`SELECT * FROM orders WHERE status IN ${OPEN} OR day=? ORDER BY n DESC LIMIT 300`, day);
+    const t = this.one("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS sales FROM orders WHERE day=? AND test=0 AND status!='cancelled'", day);
+    return { now: Date.now(), orders: rows.map((r) => this.out(r)), today: t };
+  }
+  move(n, status, reason, by) {
+    if (!(status in STATUS)) return { ok: false, error: 'status' };
+    const o = this.one('SELECT status, log FROM orders WHERE n=?', n);
+    if (!o) return { ok: false, error: 'not found' };
+    if (o.status !== status) {
+      const log = JSON.parse(o.log).concat({ s: status, at: Date.now(), by }).slice(-30);
+      this.sql.exec('UPDATE orders SET status=?, log=?, reason=? WHERE n=?', status, JSON.stringify(log), status === 'cancelled' ? reason : null, n);
+    }
+    return { ok: true };
+  }
+
+  // ---------- open / closed, busy, sold out ----------
+  shop() { return { open: true, msg: '', busy: 0, out: [], ...this.get('shop', {}) }; }
+  setShop(b) {
+    const s = this.shop();
+    if (typeof b.open === 'boolean') s.open = b.open;
+    if ('msg' in b) s.msg = str(b.msg, 120);
+    if ('busy' in b) s.busy = [0, 15, 30, 45, 60].includes(Number(b.busy)) ? Number(b.busy) : 0;
+    if (typeof b.id === 'string' && /^[\w-]{1,30}$/.test(b.id)) s.out = b.out ? [...new Set([...s.out, b.id])].slice(0, 300) : s.out.filter((x) => x !== b.id);
+    if (b.clearOut) s.out = [];
+    this.set('shop', s);
+    return { ok: true, ...s };
+  }
+
+  // ---------- numbers ----------
+  stats(days) {
+    const from = daysBack(days), prevFrom = daysBack(days * 2), real = 'test=0';
+    const sum = (a, b) => this.one(`SELECT COUNT(*) AS orders, COALESCE(SUM(CASE WHEN status!='cancelled' THEN 1 END),0) AS good, COALESCE(SUM(CASE WHEN status!='cancelled' THEN total END),0) AS sales FROM orders WHERE ${real} AND day>=? AND day<?`, a, b);
+    const vis = (a, b) => this.one(`SELECT COUNT(*) AS visitors, COALESCE(SUM(steps&2>0),0) AS item, COALESCE(SUM(steps&4>0),0) AS cart, COALESCE(SUM(steps&8>0),0) AS checkout, COALESCE(SUM(steps&16>0),0) AS ordered, COALESCE(SUM(steps&32>0),0) AS called, COALESCE(SUM(steps&64>0),0) AS whatsapp FROM visits WHERE day>=? AND day<?`, a, b);
+    const end = '9999', by = (col, t = 'visits', w = '1=1') => this.all(`SELECT ${col} AS k, COUNT(*) AS n FROM ${t} WHERE day>=? AND ${w} GROUP BY 1 ORDER BY 2 DESC LIMIT 12`, from);
+    const rows = this.all(`SELECT at, items, total, area, mode, src, phone, status FROM orders WHERE ${real} AND status!='cancelled' AND day>=?`, from);
+    const dishes = new Map(), hours = Array(24).fill(0), areas = new Map(), srcs = new Map(), phones = new Map();
+    for (const r of rows) {
+      for (const i of JSON.parse(r.items)) { const d = dishes.get(i.n) || { k: i.n, n: 0, sales: 0 }; d.n += i.q; d.sales += i.q * i.p; dishes.set(i.n, d); }
+      hours[cairoHour(r.at)]++;
+      const area = r.mode === 'pickup' ? 'استلام من الفرع' : r.area || '—', a = areas.get(area) || { k: area, n: 0, sales: 0 }; a.n++; a.sales += r.total; areas.set(area, a);
+      const s = srcs.get(r.src) || { k: r.src, n: 0, sales: 0 }; s.n++; s.sales += r.total; srcs.set(r.src, s);
+      phones.set(r.phone, (phones.get(r.phone) || 0) + 1);
+    }
+    const before = [...phones.keys()].filter((ph) => phones.get(ph) > 1 || this.one("SELECT 1 AS x FROM orders WHERE phone=? AND day<? AND test=0 AND status!='cancelled' LIMIT 1", ph, from)).length;
+    const top = (m, k = 'n') => [...m.values()].sort((x, y) => y[k] - x[k]).slice(0, 10);
+    const daily = {};
+    for (let i = days - 1; i >= 0; i--) daily[cairoDay(Date.now() - i * DAY)] = { visitors: 0, orders: 0, sales: 0 };
+    for (const r of this.all('SELECT day, COUNT(*) AS n FROM visits WHERE day>=? GROUP BY day', from)) if (daily[r.day]) daily[r.day].visitors = r.n;
+    for (const r of this.all(`SELECT day, COUNT(*) AS n, SUM(total) AS s FROM orders WHERE ${real} AND status!='cancelled' AND day>=? GROUP BY day`, from)) if (daily[r.day]) { daily[r.day].orders = r.n; daily[r.day].sales = r.s; }
+    return { ok: true, days, since: this.one('SELECT MIN(day) AS d FROM (SELECT MIN(day) AS day FROM visits UNION SELECT MIN(day) FROM orders)')?.d || null,
+      now: { ...sum(from, end), ...vis(from, end) }, prev: { ...sum(prevFrom, from), ...vis(prevFrom, from) }, daily: Object.entries(daily).map(([day, v]) => ({ day, ...v })),
+      sources: by('src'), pages: by('page'), devices: by('dev'), cities: by('city', 'visits', "city!=''"), dishes: top(dishes), areas: top(areas), orderSources: top(srcs), hours, customers: phones.size, returning: before,
+      cancelled: this.all(`SELECT COALESCE(NULLIF(reason,''),'من غير سبب') AS k, COUNT(*) AS n FROM orders WHERE ${real} AND status='cancelled' AND day>=? GROUP BY 1 ORDER BY 2 DESC`, from) };
+  }
+  csv(days) {
+    // A cell starting with = + - @ would run as a formula in Excel.
+    const q = (v) => { const s = String(v ?? ''); return `"${(/^[=+\-@\t]/.test(s) ? "'" + s : s).replace(/"/g, '""')}"`; };
+    const rows = this.all('SELECT * FROM orders WHERE day>=? ORDER BY n', daysBack(days));
+    return ['الكود,التاريخ,الحالة,سبب الإلغاء,الاسم,الموبايل,النوع,المنطقة,العنوان,الأصناف,الحساب,التوصيل,الإجمالي,المصدر,تجربة'].concat(rows.map((r) => [r.code,
+      new Date(r.at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' }), STATUS[r.status], r.reason, r.name, r.phone, r.mode === 'pickup' ? 'استلام' : 'توصيل', r.area, r.address,
+      JSON.parse(r.items).map((i) => `${i.q}x ${i.n}`).join(' | '), r.sub, r.fee, r.total, r.src, r.test ? 'أيوه' : ''].map(q).join(','))).join('\r\n');
+  }
+
+  // ---------- Telegram ----------
+  async tell(text, silent = false) {
+    if (!this.env.TELEGRAM_BOT_TOKEN || !this.env.TELEGRAM_CHAT_ID) return { ok: false, error: 'setup' };
+    const post = (chat_id) => fetch(`${this.env.TG_API || 'https://api.telegram.org'}/bot${this.env.TELEGRAM_BOT_TOKEN}/sendMessage`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ chat_id, text: text.slice(0, 4000), disable_web_page_preview: true, disable_notification: silent, reply_markup: { inline_keyboard: [[{ text: '📋 افتح لوحة الطلبات', url: 'https://aboqoura.com/admin' }]] } }) });
+    try {
+      const set = String(this.env.TELEGRAM_CHAT_ID), moved = this.get('chat'); // { from, to }: the group's new number, if Telegram upgraded it
+      let r = await post(moved?.from === set ? moved.to : set);
+      if (!r.ok) {
+        const why = await r.text();
+        let to = null;
+        try { to = JSON.parse(why).parameters?.migrate_to_chat_id; } catch { /* not json */ }
+        if (to) { this.set('chat', { from: set, to: String(to) }); r = await post(String(to)); } else console.error('telegram', r.status, why.slice(0, 200));
+      }
+      return { ok: r.ok, error: r.ok ? undefined : 'telegram' };
+    } catch (e) { console.error('telegram', String(e)); return { ok: false, error: 'telegram' }; }
+  }
+  testAlert() { return this.tell('✅ تجربة: تنبيهات طلبات aboqoura.com شغالة.'); }
+  async alertNew(n) {
+    const r = this.one('SELECT * FROM orders WHERE n=?', n);
+    if (!r) return;
+    const o = this.out(r);
+    await this.tell([`${o.test ? '🧪 تجربة · ' : ''}🔥 طلب جديد ${o.code} · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}${o.past ? ` (طلب ${o.past} مرة قبل كده)` : ' (أول طلب)'}`,
+      o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}${o.landmark ? `\n📌 ${o.landmark}` : ''}`, o.time ? `🗓️ متجدول: ${o.time}` : '⚡ فوري', '',
+      ...o.items.map((i) => `• ${i.q}× ${i.n}${i.note ? ` («${i.note}»)` : ''}`), '', `التوصيل: ${o.fee ? egp(o.fee) : 'ببلاش'} · الإجمالي: ${egp(o.total)} كاش`,
+      ...(o.cash_with > o.total ? [`💵 معاه ${egp(o.cash_with)}، جهّز باقي ${egp(o.cash_with - o.total)}`] : []), ...(o.kitchen ? [`⚠️ للمطبخ: ${o.kitchen}`] : []), ...(o.rider ? [`📝 للطيار: ${o.rider}`] : []),
+      ...(o.odd ? ['⚠️ الحساب مش مظبوط، راجعه قبل ما تأكد.'] : []), '', 'لو رسالة الواتساب ما وصلتش، كلّم العميل على رقمه.'].join('\n'));
+  }
+  // Five minutes after an order: if nobody has touched it, say so once.
+  async alarm() {
+    const now = Date.now(), wait = LATE_MIN * MIN;
+    for (const r of this.all("SELECT n, code, name, phone, total FROM orders WHERE status='new' AND late=0 AND test=0 AND at<=?", now - wait + 1000)) {
+      this.sql.exec('UPDATE orders SET late=1 WHERE n=?', r.n);
+      await this.tell(`⏰ الطلب ${r.code} بقاله أكتر من ${LATE_MIN} دقايق ومحدش أكّده.\n👤 ${r.name} · ${r.phone} · ${egp(r.total)}`);
+    }
+    const next = this.one("SELECT MIN(at) AS at FROM orders WHERE status='new' AND late=0 AND test=0");
+    if (next?.at) await this.ctx.storage.setAlarm(Math.max(now + 1000, next.at + wait));
+  }
+  // Hourly: yesterday's summary at 10 AM Cairo, and old visit rows go after 13 months.
+  async hourly(now = Date.now()) {
+    this.sql.exec('DELETE FROM visits WHERE day<?', cairoDay(now - 400 * DAY));
+    const y = cairoDay(now - DAY);
+    if (cairoHour(now) !== 10 || this.get('summary') === y) return;
+    this.set('summary', y);
+    const v = this.one('SELECT COUNT(*) AS n FROM visits WHERE day=?', y).n;
+    const o = this.one("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status='cancelled' THEN 1 END),0) AS c, COALESCE(SUM(CASE WHEN status!='cancelled' THEN total END),0) AS s FROM orders WHERE day=? AND test=0", y);
+    const open = this.one(`SELECT COUNT(*) AS n FROM orders WHERE status IN ${OPEN} AND day<=? AND test=0`, y).n;
+    await this.tell(`📊 ملخص امبارح (${y})\n\n👀 زوار الموقع: ${v}\n🧾 الطلبات: ${o.n}${o.c ? ` (اتلغى ${o.c})` : ''}\n💰 المبيعات: ${egp(o.s)}${open ? `\n\n⚠️ ${open} طلب لسه مفتوح في اللوحة، قفله أو الغيه.` : ''}`, true);
+  }
+}

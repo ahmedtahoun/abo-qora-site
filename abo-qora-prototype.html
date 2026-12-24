@@ -671,7 +671,9 @@ footer.site img{width:90px;border-radius:50%;box-shadow:0 0 0 4px var(--sand)}
 <aside class="drawer" id="drawer" role="dialog" aria-modal="true"></aside>
 <div class="toast" id="toast"></div>
 
-<script src="data.js?v=12"></script>
+<script src="aq.js" async></script>
+<script src="store.js"></script>
+<script src="data.js?v=13"></script>
 <script src="kids.js?v=1"></script>
 <script>
 /* =========================================================
@@ -729,7 +731,7 @@ const dishPh=item=>`<span class="dish ph" role="img" aria-label="${esc(item.ar+'
 const dishPic=item=>item.img?`<span class="dish"><img src="${item.img}" alt="${esc(item.ar+' — '+item.en)}" loading="lazy" decoding="async" onload="this.classList.add('ld');this.parentNode.classList.add('ready')" onerror="this.parentNode.outerHTML=dishPh(BY[this.closest('[data-id]').dataset.id])"></span>`:dishPh(item);
 
 function addToCart(id,o={},qty=1,fromEl){
-  const k=keyOf(id,o),ex=S.cart.find(l=>l.k===k);
+  step_('cart');const k=keyOf(id,o),ex=S.cart.find(l=>l.k===k);
   if(ex)ex.qty+=qty;else S.cart.push({k,id,o,qty});save();
   if(fromEl&&!reduce)fly(fromEl,BY[id],refresh);else refresh();
 }
@@ -859,7 +861,7 @@ function openPhoto(item,src){
     <button class="btn btn-red" style="width:100%;margin-top:16px" id="photoAdd">${tr('ضيفها لطلبك','Add to order')} · ${money(fromPrice(item))}</button>`);
   $('#photoAdd').onclick=()=>{addToCart(item.id,{},1,src);toast(`${L(item)} ${tr('اتضاف لطلبك','added to your order')}`);closeSheet()};
 }
-function openItem(item){
+function openItem(item){step_('item');
   const o={v:cheapV(item),s:item.style?item.style[0].k:undefined,add:[],note:''};let qty=1;
   const draw=()=>{const s=$('#sheet');const v=variant(item,o);
     s.innerHTML=`${item.img?`<div class="sheet-photo" id="sheetPic"><img src="${item.img}" alt="${esc(item.ar+' — '+item.en)}"></div>`:''}<div style="display:flex;gap:16px;align-items:center;margin-bottom:16px">${item.img?'':`<div id="sheetPic" style="width:104px;height:104px;border-radius:50%;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 4px var(--paper),0 0 0 7px var(--sand);display:grid;place-items:center;background:var(--cream);font-size:52px">${item.em}</div>`}
@@ -1210,6 +1212,15 @@ function paymob(){
       $('#pmRetry').onclick=paymob;$('#pmCash').onclick=()=>{CO.pay='cash';closeSheet();renderCheckout();toast(tr('اتغيرت طريقة الدفع لكاش','Switched to cash'))}};
   },1300);
 }
+/* The restaurant's dashboard gets a copy of every live order the moment WhatsApp opens. If the phone is offline, the order page tries again. */
+const newKey=()=>(crypto.randomUUID?.()||Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join(''));
+function sendCopy(o,u){if(!o.key||o.sent)return;try{fetch('/api/order',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify(orderCopy(o,u,BY,S.lang))}).then(r=>{if(r.ok||r.status===400){o.sent=1;save()}}).catch(()=>{})}catch(e){}}
+/* What the restaurant did with it, on the customer's order page */
+const LIVE_ST={confirmed:['✅','المطعم أكد طلبك وبيجهزه','The restaurant confirmed your order'],kitchen:['🔥','طلبك على الفحم دلوقتي','Your order is on the grill'],out:['🛵','طلبك خرج مع الطيار','Your order is on its way'],done:['🏠','طلبك وصل، بالهنا والشفا','Delivered. Enjoy!'],cancelled:['🙏','الطلب اتلغى. لو ده غلط كلمنا على 17641','This order was cancelled. If that\'s a mistake, call 17641']};
+let liveTimer;
+function pollLive(o){clearTimeout(liveTimer);if(!o.key||location.hash!=='#/track/'+o.id||['done','cancelled'].includes(o.live))return;
+  const again=()=>{liveTimer=setTimeout(()=>pollLive(o),20000)};if(document.hidden)return again();
+  fetch('/api/order-status?key='+o.key).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.status!==(o.live||'new')){o.live=d.status;save();if(location.hash==='#/track/'+o.id)renderTrack(o.id);if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}}else again()}).catch(again)}
 function finalize(paid){
   const first=!me().orders.some(x=>x.status!=='cancelled');
   const u=me(),T=totals(),addr=CO.mode==='delivery'?{...u.addresses.find(a=>a.id===u.defaultAddr)}:null;
@@ -1222,7 +1233,7 @@ function finalize(paid){
   const why=[];if(CFG.confirmFirstCash&&first&&CO.pay==='cash')why.push('أول طلب للعميل وكاش');if(CFG.confirmAbove&&T.total>=CFG.confirmAbove)why.push(`طلب كبير (${waMoney(T.total)})`);
   if(why.length){o.needConfirm=true;o.confirmWhy=why.join(' + ')}
   u.orders.unshift(o);u.lastPay=CO.pay;S.cart=[];save();CO=CO0();location.hash='#/track/'+o.id;if(!u.pass)setTimeout(openSaveAccount,1800);setTimeout(()=>askInstall('order'),3000);
-  if(IS_LIVE){o.waUrl=waLink(LIVE.wa,waOrderSummary(o,u,BY));save();const w=window.open(o.waUrl,'_blank');if(!w)location.href=o.waUrl;return}
+  if(IS_LIVE){o.waUrl=waLink(LIVE.wa,waOrderSummary(o,u,BY));o.key=newKey();save();sendCopy(o,u);const w=window.open(o.waUrl,'_blank');if(!w)location.href=o.waUrl;return}
   /* WhatsApp: summary to the restaurant + confirmation to the customer (simulated outbox) */
   const WA=M.wa,msgs=[];
   if(WA.notifyRestaurant)msgs.push({to:WA.restaurant,toName:'المطعم',kind:'restaurant',orderId:o.id,text:waOrderSummary(o,u,BY)});
@@ -1266,6 +1277,10 @@ function renderTrack(id){
   }
   if(IS_LIVE){
     const callWa=`<a class="btn btn-ghost" href="tel:17641">📞 17641</a><a class="btn btn-ghost" target="_blank" rel="noopener" href="https://wa.me/2${LIVE.wa}">💬 ${tr('كلمنا واتساب','WhatsApp us')}</a>`;
+    sendCopy(o,u);pollLive(o);
+    const L_=LIVE_ST[o.live],P_=o.mode==='pickup'&&o.live==='out'?['🏪','طلبك جاهز في الفرع، مستنيينك','Your order is ready for pickup']:L_;
+    if(P_){$('#track').innerHTML=head+`<div class="panel" style="text-align:center" role="status"><div style="font-size:56px">${P_[0]}</div><h2 style="justify-content:center;font-size:28px">${tr(P_[1],P_[2])}</h2>
+      ${o.time&&o.live==='confirmed'?`<p style="font-weight:800;color:var(--brown)">${tr(`المعاد: ${o.time} 🗓️`,`Scheduled: ${o.time} 🗓️`)}</p>`:''}<div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px">${callWa}</div></div><div class="co"><div>${receiptHTML(o)}</div></div>`;return}
     $('#track').innerHTML=head+`<div class="panel" style="text-align:center"><div style="font-size:56px">📲</div>
       <h2 style="justify-content:center;font-size:28px">${tr('خطوة أخيرة: ابعت الطلب على واتساب','Last step: send the order on WhatsApp')}</h2>
       <p class="muted" style="margin:4px 0 14px">${tr('الطلب بيوصل المطعم لما تدوس «إرسال» في واتساب. لو مافتحش، دوس الزرار ده:','The order reaches the restaurant when you tap Send in WhatsApp. If it didn\'t open, tap this:')}</p>
@@ -1415,13 +1430,14 @@ function route(keepScroll){
   const [,v='',arg]=location.hash.split('/');if(!keepScroll)closeAll();if(v!=='kids'&&typeof closeGame==='function')closeGame();
   $$('.view').forEach(x=>x.classList.remove('on'));const show=id=>$('#view-'+id).classList.add('on');
   $('#dock').classList.toggle('hide',v!==''&&v!=='tray');
-  if(v==='checkout'){show('checkout');renderCheckout()}else if(v==='track'){show('track');renderTrack(arg)}else if(v==='profile'){show('profile');renderProfile()}
+  if(v==='checkout'){step_('checkout');refreshStore();show('checkout');renderCheckout()}else if(v==='track'){show('track');renderTrack(arg)}else if(v==='profile'){show('profile');renderProfile()}
   else if(v==='kids'){show('kids');renderKids(arg)}
   else if(v==='policy'&&POLICY[arg]){show('menu');renderSawani();renderMenu();renderUsual();renderOffers();setTimeout(()=>openPolicy(arg),200)}
   else{show('menu');renderSawani();renderMenu();renderUsual();renderOffers();if(v==='tray'&&arg)setTimeout(()=>openIncoming(arg),250)}
   if(!keepScroll)scrollTo({top:0});renderDock();refreshHeader();
 }
 addEventListener('hashchange',()=>{if(!location.hash.startsWith('#cat-'))route()});
+const step_=t=>globalThis.AQT?.(t); // visit steps for the dashboard (aq.js)
 // pigeons circling the ghiya
 $('#pigeons').innerHTML=['f1','f2','f3'].map(c=>`<div class="pg ${c}"><svg viewBox="0 0 30 20"><path class="wing" d="M0 10 C6 0 12 2 15 8 C18 2 24 0 30 10 C24 6 18 8 15 13 C12 8 6 6 0 10Z" fill="#fff" stroke="#5B2614" stroke-width="1.6"/></svg></div>`).join('');
 /* =========================================================
@@ -1479,9 +1495,9 @@ const POLICY={
  privacy:{t:['سياسة الخصوصية','Privacy Policy'],b:[['بنجمع إيه','What we collect','اسمك، رقم موبايلك، عناوينك، وطلباتك — عشان نوصّلك الأكل ونفتكر تفضيلاتك.','Your name, phone, addresses and orders — to deliver and remember your preferences.'],['الدفع','Payments','بيانات الكارت بتتدخل في صفحة Paymob مباشرة ومش بتتسجل عندنا خالص.','Card details are entered on Paymob\'s page and are never stored by us.'],['واتساب','WhatsApp','بنبعتلك تأكيد الطلب وتحديثاته على واتساب. تقدر توقف الرسايل في أي وقت.','We send order updates on WhatsApp. You can opt out anytime.'],['حقوقك','Your rights','تقدر تطلب تعديل أو مسح بياناتك بالتواصل معانا.','You can ask us to edit or delete your data.']]},
  refund:{t:['الاسترجاع والإلغاء','Refunds & Cancellation'],b:[['الإلغاء','Cancelling','تقدر تلغي الطلب من صفحة التتبع قبل ما يتحط على الفحم. الطلبات المتجدولة لحد ساعة قبل المعاد.','Cancel from the tracking page before it hits the grill; scheduled orders up to 1 hour before.'],['الاسترجاع','Refunds','لو دفعت أونلاين والطلب اتلغى، فلوسك بترجع على نفس الكارت أو المحفظة خلال 3–7 أيام عمل.','Online payments for cancelled orders are refunded to the same card/wallet within 3–7 business days.'],['مشكلة في الطلب','Problem with an order','لو في حاجة ناقصة أو مش مظبوطة، كلّمنا خلال ساعة من الاستلام وهنعوضك.','If something is missing or wrong, contact us within 1 hour and we\'ll make it right.']]}};
 if(IS_LIVE){ /* live (WhatsApp orders, cash only): say what really happens */
-  POLICY.privacy.b[0]=['بنجمع إيه','What we collect','اسمك ورقم موبايلك وعنوانك وطلبك بيوصلونا في رسالة الواتساب اللي بتبعتها — عشان نوصّلك الأكل. حسابك على الموقع متسجل على موبايلك بس.','Your name, phone, address and order reach us in the WhatsApp message you send, so we can deliver. Your site account is saved on your phone only.'];
+  POLICY.privacy.b[0]=['بنجمع إيه','What we collect','لما تدوس «ابعت الطلب»: اسمك ورقم موبايلك وعنوانك وطلبك بيتسجلوا عندنا عشان نجهّز الأكل ونوصّله ونرجع لطلبك لو سألت. وبنعدّ زيارات الموقع من غير كوكيز ومن غير ما نعرف مين الزائر. حسابك على الموقع متسجل على موبايلك بس.','When you tap Send order, we save your name, phone, address and order so we can prepare it, deliver it and look it up if you ask. We count visits without cookies and without knowing who you are. Your site account is saved on your phone only.'];
   POLICY.privacy.b[1]=['الدفع','Payments','الدفع كاش عند الاستلام. مفيش أي بيانات دفع بتتسجل عندنا.','Payment is cash on delivery. We don\'t store any payment details.'];
-  POLICY.privacy.b[2]=['واتساب','WhatsApp','الطلب بيوصلنا لما تبعته على واتساب، وبنرد عليك هناك نأكده.','Your order reaches us when you send it on WhatsApp, and we reply there to confirm.'];
+  POLICY.privacy.b[2]=['واتساب','WhatsApp','الطلب بيتفتحلك جاهز على واتساب عشان تبعته، وبنرد عليك هناك أو على موبايلك نأكده.','Your order opens ready to send on WhatsApp, and we reply there or call you to confirm.'];
   POLICY.refund.b[0]=['الإلغاء','Cancelling','عايز تلغي أو تغيّر؟ كلمنا على 17641 أو واتساب قبل ما الطلب يتحط على الفحم. الطلبات المتجدولة لحد ساعة قبل المعاد.','To cancel or change, call 17641 or message us on WhatsApp before it hits the grill; scheduled orders up to 1 hour before.'];
   POLICY.refund.b.splice(1,1);
   POLICY.terms.b.splice(2,1)}
@@ -1498,6 +1514,15 @@ setInterval(renderOpen,60000);
 const _applyLang=applyLang;applyLang=function(){_applyLang();renderOpen();renderFooter()};
 /* drop cart lines the admin marked sold-out / hidden / deleted */
 {const before=S.cart.length;S.cart=S.cart.filter(l=>{const i=BY[l.id];return i&&!i.out&&!i.hidden});if(S.cart.length<before){save();setTimeout(()=>toast(tr('شلنا من طلبك أكلة خلصت','We removed a sold-out item from your order')),800)}}
+/* The restaurant closed, got busy or ran out of something while this page is open */
+let storeSeen=JSON.stringify(globalThis.STORE||{});
+function refreshStore(){if(!IS_LIVE||!globalThis.STORE)return;fetch('/api/store').then(r=>r.ok?r.json():null).then(s=>{if(!s||JSON.stringify(s)===storeSeen)return;storeSeen=JSON.stringify(s);
+  CFG.open=s.open!==false;CFG.closedMsg=s.msg||'';CFG.busyExtra=+s.busy||0;const out=new Set(s.out||[]);Object.values(BY).forEach(i=>i.out=out.has(i.id));
+  const n=S.cart.length;S.cart=S.cart.filter(l=>!BY[l.id]?.out);if(S.cart.length<n){save();toast(tr('شلنا من طلبك أكلة خلصت','We removed a sold-out item from your order'))}
+  renderOpen();if($('#sheet').classList.contains('on'))return;                       // don't close a dish someone is choosing
+  if(location.hash==='#/checkout')renderCheckout();else if(!location.hash.split('/')[1]){renderSawani();renderMenu();renderDock()}
+  if($('#drawer').classList.contains('on'))renderDrawer()}).catch(()=>{})}
+if(IS_LIVE){setInterval(()=>{if(!document.hidden)refreshStore()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStore()})}
 /* live sync with the admin panel (same browser — the real version uses the server) */
 addEventListener('storage',e=>{
   if(e.key===ADMIN_LS){if(!location.hash.startsWith('#/checkout'))location.reload();return}

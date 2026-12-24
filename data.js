@@ -188,7 +188,8 @@ function patchItem(x,A){const o=(A.items||{})[x.id];if(!o)return x;const {v:vp,.
   if(vp&&x.v)y.v=x.v.map(v=>({...v,p:vp[v.k]??v.p}));return y}
 /* forAdmin=true returns hidden items too */
 function buildMenu(A,forAdmin){
-  if(IS_LIVE&&!forAdmin)A={offers:[],promos:[],settings:{autoAdvance:false},wa:{restaurant:LIVE.wa}};
+  if(IS_LIVE&&!forAdmin){const s=globalThis.STORE||{};   // open/closed, busy and sold-out come from the restaurant's dashboard (store.js)
+    A={offers:[],promos:[],settings:{autoAdvance:false,open:s.open!==false,closedMsg:s.msg||'',busyExtra:+s.busy||0},items:Object.fromEntries((s.out||[]).map(id=>[id,{out:true}])),wa:{restaurant:LIVE.wa}}}
   const added=(A.added||[]).map(a=>it({...a}));
   const all=[...ITEMS0,...added].map(x=>patchItem(x,A)),saw=SAWANI0.map(x=>patchItem(x,A));
   const vis=i=>forAdmin||!i.hidden;
@@ -257,6 +258,12 @@ function waOrderSummary(o,u,BY){
     ...(o.disc?[`خصم الكود: −${waMoney(o.disc)}`]:[]),...(o.pgVal?[`خصم الحمام: −${waMoney(o.pgVal)}`]:[]),
     `💰 *الإجمالي: ${waMoney(o.total)}*`,pay,...(o.cashWith>o.total?[`💵 هيدفع بـ ${waMoney(o.cashWith)} — جهّز باقي ${waMoney(o.cashWith-o.total)}`]:[]),
     ...(o.kitchenNote?[`⚠️ للمطبخ: ${o.kitchenNote}`]:[]),...(o.riderNote?[`📝 للطيار: ${o.riderNote}`]:[])].join('\n')}
+/* the same order as data, for the restaurant's dashboard (deploy/site/panel.js) */
+function orderCopy(o,u,BY,lang){
+  const a=o.addr,item=l=>{const it=BY[l.id],v=it?.v&&(it.v.find(x=>x.k===l.o?.v)||it.v[0]),st=it?.style&&l.o?.s?it.style.find(x=>x.k===l.o.s):null,adds=(l.o?.add||[]).map(x=>ADD[x]?.ar).filter(Boolean);
+    return{id:l.id,n:it?it.ar+(v?` (${v.ar})`:'')+(st?` – ${st.ar}`:'')+(adds.length?' + '+adds.join(' + '):''):'صنف',q:l.qty,p:Math.round(l.price||0),note:l.o?.note||''}};
+  return{id:o.id,key:o.key,name:u.name,phone:u.phone,mode:o.mode,area:a?.area||'',address:a?`${a.street}، عمارة ${a.building}${a.floor?'، دور '+a.floor:''}${a.apt?'، شقة '+a.apt:''}`:'',landmark:a?.landmark||'',lat:a?.lat??null,lng:a?.lng??null,
+    items:o.lines.map(item),sub:o.sub,fee:o.fee,total:o.total,cashWith:o.cashWith||0,time:o.time||'',when:o.when||0,kitchen:o.kitchenNote||'',rider:o.riderNote||'',lang}}
 /* short confirmation for the customer, in their language */
 function waCustomerConfirm(o,u,BY,lang){
   const ar=lang!=='en',items=o.lines.map(l=>`• ${l.qty}× ${BY[l.id]?(ar?BY[l.id].ar:BY[l.id].en):''}`).join('\n');
