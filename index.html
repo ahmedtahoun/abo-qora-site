@@ -1220,7 +1220,7 @@ const LIVE_ST={confirmed:['✅','المطعم أكد طلبك وبيجهزه','T
 let liveTimer;
 function pollLive(o){clearTimeout(liveTimer);if(!o.key||location.hash!=='#/track/'+o.id||['done','cancelled'].includes(o.live))return;
   const again=()=>{liveTimer=setTimeout(()=>pollLive(o),20000)};if(document.hidden)return again();
-  fetch('/api/order-status?key='+o.key).then(r=>r.ok?r.json():null).then(d=>{if(d&&d.status!==(o.live||'new')){o.live=d.status;save();if(location.hash==='#/track/'+o.id)renderTrack(o.id);if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}}else again()}).catch(again)}
+  fetch('/api/order-status?key='+o.key).then(r=>r.ok?r.json():null).then(d=>{if(d&&(d.status==='new'||LIVE_ST[d.status])&&d.status!==(o.live||'new')){o.live=d.status;save();if(location.hash==='#/track/'+o.id)renderTrack(o.id);if(navigator.vibrate)try{navigator.vibrate(80)}catch(e){}}else again()}).catch(again)}
 function finalize(paid){
   const first=!me().orders.some(x=>x.status!=='cancelled');
   const u=me(),T=totals(),addr=CO.mode==='delivery'?{...u.addresses.find(a=>a.id===u.defaultAddr)}:null;
