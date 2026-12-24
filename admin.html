@@ -176,8 +176,8 @@ async function stats(){
 let shop=null;
 async function setShop(b){const d=await api('store',b).catch(()=>null);if(d?.ok){shop=d;drawShop();toast('اتحفظ ✅')}else toast('ما اتحفظش، جرّب تاني.')}
 function drawShop(){
-  $('#shop').innerHTML=`<h2>استقبال الطلبات</h2><p><b class="${shop.open?'up':'down'}">${shop.open?'🟢 الموقع بيستقبل طلبات':'🔴 الموقع واقف، بيقبل الحجز لبعدين بس'}</b></p><button id="tog" class="${shop.open?'danger':''}">${shop.open?'وقّف الطلبات دلوقتي':'افتح الطلبات'}</button>
-  <label class="mute" for="msg">رسالة تظهر للعميل والموقع واقف (اختياري)</label><input id="msg" maxlength="120" value="${esc(shop.msg)}" placeholder="مثال: زحمة شديدة، راجعين الساعة 9"><button class="ghost" id="msgs">احفظ الرسالة</button>
+  $('#shop').innerHTML=`<h2>استقبال الطلبات</h2><p><b class="${shop.open?'up':'down'}">${shop.open?'🟢 الموقع بيستقبل طلبات':'🔴 الموقع واقف، مفيش أي طلبات جديدة'}</b></p><button id="tog" class="${shop.open?'danger':''}">${shop.open?'وقّف الطلبات دلوقتي':'افتح الطلبات'}</button>
+  <label class="mute" for="msg">الوقف بيقفل كل الطلبات، حتى المتجدولة. رسالة تظهر للعميل (اختياري)</label><input id="msg" maxlength="120" value="${esc(shop.msg)}" placeholder="مثال: زحمة شديدة، راجعين الساعة 9"><button class="ghost" id="msgs">احفظ الرسالة</button>
   <h3>زحمة؟ زوّد وقت التوصيل</h3><div class="seg">${[0,15,30,45,60].map((m)=>`<button data-b="${m}" aria-pressed="${m===shop.busy}">${m?'+'+m+' دقيقة':'عادي'}</button>`).join('')}</div>`;
   $('#tog').onclick=()=>setShop({open:!shop.open});$('#msgs').onclick=()=>setShop({msg:$('#msg').value});document.querySelectorAll('[data-b]').forEach((b)=>b.onclick=()=>setShop({busy:+b.dataset.b}));drawDishes()}
 const DISHES=()=>dishes().filter((i)=>!i.hidden).map((i)=>i.cat==='sawani'?{...i,ar:'صينية '+i.ar}:i),fold=(s)=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');

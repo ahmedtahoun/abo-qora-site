@@ -372,6 +372,8 @@ export class Panel extends DurableObject {
       o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}${o.landmark ? `\n📌 ${o.landmark}` : ''}`, o.time ? `🗓️ متجدول: ${o.time}` : '⚡ فوري', '',
       ...o.items.map((i) => `• ${i.q}× ${i.n}${i.note ? ` («${i.note}»)` : ''}`), '', `التوصيل: ${o.fee ? egp(o.fee) : 'ببلاش'} · الإجمالي: ${egp(o.total)} كاش`,
       ...(o.cash_with > o.total ? [`💵 معاه ${egp(o.cash_with)}، جهّز باقي ${egp(o.cash_with - o.total)}`] : []), ...(o.kitchen ? [`⚠️ للمطبخ: ${o.kitchen}`] : []), ...(o.rider ? [`📝 للطيار: ${o.rider}`] : []),
+      // Sent in the few seconds before the customer's page heard about it, or from a page opened long ago.
+      ...(this.shop().open ? [] : ['🔴 الطلب ده اتبعت والموقع واقف. كلّم العميل.']),
       ...(o.odd ? ['⚠️ الحساب مش مظبوط، راجعه قبل ما تأكد.'] : []), '', 'لو رسالة الواتساب ما وصلتش، كلّم العميل على رقمه.'].join('\n'));
   }
   // Five minutes after an order: if nobody has touched it, say so once.

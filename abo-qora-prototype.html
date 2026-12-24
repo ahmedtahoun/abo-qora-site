@@ -808,7 +808,8 @@ function renderMenu(){
   if(q){const sl=SAWANI.filter(match);if(sl.length)html+=`<section class="cat" id="cat-sawani" data-cat="sawani"><div class="cat-head"><h2 class="brush">🍽️ ${tr('الصواني','Feast Trays')}</h2></div><div class="grid">${sl.map(cardHTML).join('')}</div></section>`}
   CATS.forEach(c=>{const list=ITEMS.filter(i=>i.cat===c.id&&match(i));if(!list.length)return;
     html+=`<section class="cat" id="cat-${c.id}" data-cat="${c.id}"><div class="cat-head"><h2 class="brush">${c.ic} ${L(c)}</h2>${c.note?`<span class="note">${L(c.note)}</span>`:''}</div><div class="grid">${list.map(cardHTML).join('')}</div></section>`});
-  if(html&&!openNow())html=`<div class="closed-note">🕐 ${tr('مقفولين دلوقتي — بنستقبل طلبات مسبقة','We\'re closed now — taking orders for later')}${nextOpenLabel()?` · ${tr('أقرب معاد','next slot')} <b>${nextOpenLabel()}</b>`:''} · ${tr('هتختار المعاد في تأكيد الطلب','pick a time at checkout')}</div>`+html;
+  if(html&&!CFG.open)html=`<div class="closed-note" style="border-color:var(--red)">🔴 ${esc(stopText())}</div>`+html;
+  else if(html&&!openNow())html=`<div class="closed-note">🕐 ${tr('مقفولين دلوقتي — بنستقبل طلبات مسبقة','We\'re closed now — taking orders for later')}${nextOpenLabel()?` · ${tr('أقرب معاد','next slot')} <b>${nextOpenLabel()}</b>`:''} · ${tr('هتختار المعاد في تأكيد الطلب','pick a time at checkout')}</div>`+html;
   $('#menu').innerHTML=html||`<div class="empty"><div style="font-size:50px">🤷‍♂️</div>${f==='fav'&&!u?tr('سجّل دخول عشان تحفظ أكلاتك المفضلة.','Log in to save favorites.'):tr('مفيش أكلة بالاسم ده.. جرّب كلمة تانية.','Nothing matches — try another word.')}</div>`;
   const live=offerList().some(x=>x.st.on);
   $('#rail').innerHTML=(q?'':(live?`<a class="chip" href="#cat-deals">🏷️ ${tr('العروض','Deals')}</a>`:'')+`<a class="chip" href="#cat-trays">🍽️ ${tr('الصواني','Trays')}</a>`)+CATS.filter(c=>$('#cat-'+c.id)).map(c=>`<a class="chip" href="#cat-${c.id}" data-cat="${c.id}">${c.ic} ${L(c)}</a>`).join('');
@@ -871,7 +872,7 @@ function openItem(item){step_('item');
     ${item.style?`<div class="field"><span class="flabel">${tr('اختار النوع','Style')}</span><div class="seg" data-g="s">${item.style.map(x=>`<button class="${o.s===x.k?'on':''}" data-v="${x.k}">${L(x)}</button>`).join('')}</div></div>`:''}
     ${item.add.length?`<div class="field"><span class="flabel">${tr('كمّل طبقك','Complete your plate')}</span>${item.add.map(a=>`<div class="check ${o.add.includes(a)?'on':''}" data-a="${a}"><span class="box">${o.add.includes(a)?'✓':''}</span>${L(ADD[a])}<span class="p">+${ADD[a].p}</span></div>`).join('')}</div>`:''}
     <div class="field"><label for="note">${tr('ملاحظة للمطبخ','Note for the kitchen')}</label><input id="note" value="${esc(o.note)}" placeholder="${tr('مثلاً: من غير بصل، مستوي كويس...','e.g. no onions, well done...')}"></div>
-    ${openNow()?'':`<div class="closed-note" style="margin:14px 0 0">🕐 ${tr('مقفولين دلوقتي — ضيفها وهتختار معاد التوصيل في الآخر','Closed now — add it and pick a delivery time at checkout')}${nextOpenLabel()?` (${nextOpenLabel()})`:''}</div>`}
+    ${!CFG.open?`<div class="closed-note" style="margin:14px 0 0;border-color:var(--red)">🔴 ${esc(stopText())}</div>`:openNow()?'':`<div class="closed-note" style="margin:14px 0 0">🕐 ${tr('مقفولين دلوقتي — ضيفها وهتختار معاد التوصيل في الآخر','Closed now — add it and pick a delivery time at checkout')}${nextOpenLabel()?` (${nextOpenLabel()})`:''}</div>`}
     <div style="display:flex;gap:12px;align-items:center;margin-top:16px"><div class="stepper"><button data-q="1">+</button><b>${qty}</b><button data-q="-1">−</button></div>
       <button class="btn btn-red" style="flex:1" id="addGo">${tr('ضيفها لطلبك','Add to order')} · ${money(unit(item,o)*qty)}</button></div>`;
     const keep=()=>o.note=$('#note').value;
@@ -1064,11 +1065,11 @@ function renderGuest(){
       <div id="gErr" style="color:var(--red);font-size:13px;min-height:18px;font-weight:700"></div>
       <button class="btn btn-red" style="width:100%" id="gGo">${tr('كمّل للدفع ←','Continue to payment →')}</button></div></div>
     <div class="panel sticky-side"><h2>🧾 ${tr('طلبك','Your order')}</h2>${S.cart.map(l=>`<div class="sumrow"><span>${l.qty} × ${L(BY[l.id])}</span><span>${money(unit(BY[l.id],l.o)*l.qty)}</span></div>`).join('')}<div class="sumrow total"><span>${tr('الحساب','Subtotal')}</span><span>${money(cartSub())}</span></div>${mode==='delivery'?'<div class="sumrow" id="gFee"></div>':''}</div></div>`;
-    bindEyes();if(mode==='delivery')bindAddr(a);
+    gate();bindEyes();if(mode==='delivery')bindAddr(a);
     const keep=()=>{a._nm=$('#gNm').value;a._ph=$('#gPh').value;if(mode==='delivery'&&$('#ar'))readAddr(a)};
     $('#gMode').onclick=e=>{const b=e.target.closest('[data-m]');if(!b)return;keep();mode=b.dataset.m;draw()};
     $('#gLogin').onclick=()=>openLogin(()=>renderCheckout(),normPhone($('#gPh').value));
-    $('#gGo').onclick=async()=>{const err=$('#gErr'),nm=$('#gNm').value.trim(),p=normPhone($('#gPh').value),pw=$('#gPw').value;
+    $('#gGo').onclick=async()=>{if(!CFG.open)return gate();const err=$('#gErr'),nm=$('#gNm').value.trim(),p=normPhone($('#gPh').value),pw=$('#gPw').value;
       if(nm.length<2){err.textContent=tr('اكتب اسمك','Please enter your name');return $('#gNm').focus()}
       if(!phoneOk(p)){err.textContent=tr('اكتب رقم مصري صحيح (11 رقم يبدأ بـ 010/011/012/015)','Enter a valid Egyptian number');return $('#gPh').focus()}
       if(pw.length<6){err.textContent=tr('كلمة السر لازم تكون 6 حروف أو أرقام على الأقل','Password must be at least 6 characters');return $('#gPw').focus()}
@@ -1106,6 +1107,10 @@ function dayLabel(day){const t=dayStart(Date.now()),k=Math.round((day-t)/8640000
 /* label for a slot: "بكرة 2:30 م" (late-night slots belong to the evening before) */
 function fmtSlot(ts){const d0=dayStart(ts),sh=shiftOf(dayStart(ts,-1),CFG.hours),late=sh&&ts<sh[1]&&ts>=d0;return dayLabel(late?dayStart(ts,-1):d0)+' '+fmtClock(ts)+(late?tr(' (بعد نص الليل)',' (after midnight)'):'')}
 const openNow=()=>CFG.open&&!!shiftAt(Date.now(),CFG.hours);
+/* «وقّف الطلبات» in the dashboard stops every order, also ones for later. Outside opening hours is different: people can still book ahead. */
+const stopText=()=>CFG.closedMsg?tr('مش بنستقبل طلبات دلوقتي','Not taking orders right now')+' · '+CFG.closedMsg:tr('مش بنستقبل طلبات دلوقتي. طلبك محفوظ، جرّب تاني بعد شوية.','We\'re not taking orders right now. Your tray is saved, please try again a little later.');
+function gate(){const stop=!CFG.open,c=$('#checkout');$('#stopNote')?.remove();if(stop)c.querySelector('.page-title')?.insertAdjacentHTML('afterend',`<div class="closed-note" id="stopNote" role="status" style="margin:0 0 16px;border-color:var(--red)">🔴 ${esc(stopText())}</div>`);
+  for(const b of[$('#placeOrder'),$('#gGo')])if(b){b.disabled=stop;b.style.opacity=stop?.45:''}}
 function nextOpenLabel(){const n=nextOpenAfter(Date.now(),CFG.hours);return n?fmtSlot(n):''}
 const leadFor=sub=>sub>=CFG.bigOrder?CFG.bigLeadMin:CFG.leadMin;
 const hoursAr=min=>{const h=min/60;return h===1?'ساعة':h===2?'ساعتين':h%1?min+' دقيقة':h<=10?h+' ساعات':h+' ساعة'};
@@ -1177,12 +1182,13 @@ function renderCheckout(){
   $('#pgT')&&($('#pgT').onclick=()=>{keep();CO.usePg=!CO.usePg;renderCheckout()});
   $('#editTray').onclick=openDrawer;
   $('#promoGo')&&($('#promoGo').onclick=()=>{keep();CO.promo=$('#promo').value.trim().toUpperCase();const pr=PROMOS.find(p=>p.active&&p.code.toUpperCase()===CO.promo);CO.disc=pr?pr.pct/100:0;toast(CO.disc?tr(`🎉 خصم ${Math.round(CO.disc*100)}% اتطبق`,`🎉 ${Math.round(CO.disc*100)}% off applied`):tr('الكود ده مش شغال','Code not valid'));renderCheckout()});
-  $('#placeOrder').onclick=placeOrder;
+  $('#placeOrder').onclick=placeOrder;gate();
   if(CO.mode==='delivery'&&!u.addresses.length)setTimeout(()=>openAddress(null,renderCheckout),350);
 }
 let placing=false;
 function placeOrder(){
   if(placing)return;
+  if(!CFG.open){gate();$('#coErr').textContent=stopText();return}
   { const u=me(),a=u&&u.addresses.find(x=>x.id===u.defaultAddr);
     if(CO.mode==='delivery'&&a&&!AREAS[a.area]){$('#coErr').textContent=tr('عنوانك برة منطقة التوصيل حالياً — عدّله أو اختار استلام من الفرع','Your address is outside delivery — edit it or choose pickup');return}
     if(CO.mode==='delivery'&&cartSub()<CFG.minOrder){$('#coErr').textContent=tr(`أقل طلب للتوصيل ${money(CFG.minOrder)} — ضيف ${money(CFG.minOrder-cartSub())} كمان`,`Minimum delivery order is ${money(CFG.minOrder)}`);return}
@@ -1507,7 +1513,7 @@ function openPolicy(k){const P=POLICY[k],i=AR()?0:1;
 /* store status from admin (open / closed / busy) */
 function renderOpen(){const c=$('#openChip'),now=Date.now(),sh=shiftAt(now,CFG.hours),open=CFG.open&&!!sh;c.classList.toggle('closed',!open);
   const nxt=nextOpenLabel();
-  $('#openTxt').textContent=!CFG.open?(CFG.closedMsg||tr('مقفولين دلوقتي — تقدر تحجز طلبك لبعدين','Closed now — you can schedule for later')):
+  $('#openTxt').textContent=!CFG.open?tr('مش بنستقبل طلبات دلوقتي','Not taking orders right now')+(CFG.closedMsg?' · '+CFG.closedMsg:''):
     !sh?tr(`مقفولين دلوقتي · بنفتح ${nxt} — احجز من دلوقتي`,`Closed now · opens ${nxt} — book ahead`):
     (CFG.busyExtra?tr(`زحمة شوية · التوصيل ≈ ${45+CFG.busyExtra} دقيقة`,`Busy · Delivery ≈ ${45+CFG.busyExtra} min`):tr('الفحم والع · التوصيل ≈ 45 دقيقة','Coals are lit · Delivery ≈ 45 min'))+tr(` · لحد ${fmtClock(sh[1])}`,` · until ${fmtClock(sh[1])}`)}
 setInterval(renderOpen,60000);
@@ -1522,10 +1528,11 @@ function newMenu(mv){if(location.hash.split('/')[1]||$('#sheet').classList.conta
 function refreshStore(){if(!IS_LIVE||!globalThis.STORE)return;fetch('/api/store').then(r=>r.ok?r.json():null).then(s=>{if(s&&(s.mv||0)!==(STORE.mv||0))newMenu(s.mv);if(!s||JSON.stringify(s)===storeSeen)return;storeSeen=JSON.stringify(s);
   CFG.open=s.open!==false;CFG.closedMsg=s.msg||'';CFG.busyExtra=+s.busy||0;const out=new Set(s.out||[]);Object.values(BY).forEach(i=>i.out=out.has(i.id));
   const n=S.cart.length;S.cart=S.cart.filter(l=>!BY[l.id]?.out);if(S.cart.length<n){save();toast(tr('شلنا من طلبك أكلة خلصت','We removed a sold-out item from your order'))}
-  renderOpen();if($('#sheet').classList.contains('on'))return;                       // don't close a dish someone is choosing
-  if(location.hash==='#/checkout')renderCheckout();else if(!location.hash.split('/')[1]){renderSawani();renderMenu();renderDock()}
+  renderOpen();if(location.hash==='#/checkout')gate();if($('#sheet').classList.contains('on'))return;                       // don't close a dish someone is choosing
+  if(location.hash==='#/checkout'){if($('#gGo'))gate();else renderCheckout()}   // keep what a new customer has typed
+  else if(!location.hash.split('/')[1]){renderSawani();renderMenu();renderDock()}
   if($('#drawer').classList.contains('on'))renderDrawer()}).catch(()=>{})}
-if(IS_LIVE){setInterval(()=>{if(!document.hidden)refreshStore()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStore()})}
+if(IS_LIVE){let tick=0;setInterval(()=>{if(!document.hidden&&(++tick%6===0||location.hash==='#/checkout'))refreshStore()},10000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshStore()})}
 /* live sync with the admin panel (same browser — the real version uses the server) */
 addEventListener('storage',e=>{
   if(e.key===ADMIN_LS){if(!location.hash.startsWith('#/checkout'))location.reload();return}
