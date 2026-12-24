@@ -60,6 +60,11 @@ nav button{padding:8px 6px;font-size:15px}.row2{display:flex;gap:6px 14px;align-
 #alist{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:8px;margin-top:10px}.ar{background:var(--card);border-radius:14px;padding:10px 12px;display:grid;grid-template-columns:1fr 1fr auto auto;gap:4px 8px;align-items:end}.ar b{grid-column:1/-1}.ar button{padding:8px 12px}
 .hr{display:grid;grid-template-columns:1fr 1fr;gap:0 10px;align-items:center;border-bottom:1px solid var(--line);padding-bottom:10px}.hr .ck{margin:0;grid-column:1/-1}.hr span{font-size:14px;color:var(--mute)}.ex{display:grid;grid-template-columns:minmax(0,1fr) 84px auto;gap:8px;align-items:center}
 @media(max-width:600px){.find{grid-template-columns:1fr 1fr}.find>div:first-child{grid-column:1/-1}nav{gap:2px}nav button{font-size:13.5px;padding:8px 3px}}
+header small{font:700 14px Cairo,sans-serif;background:rgba(255,255,255,.16);border-radius:99px;padding:2px 10px;margin-inline-start:6px;white-space:nowrap}
+#madd{width:100%;background:var(--red);font-size:18px;min-height:52px;margin-bottom:12px}.top{grid-template-columns:repeat(auto-fit,minmax(90px,1fr))}
+#man{width:min(96vw,560px);max-height:94dvh;overflow:auto;padding:0 18px 18px}#man label{display:block;font-size:14px;color:var(--mute);font-weight:700;margin-top:4px}#man .seg{margin:0;flex-wrap:nowrap}#man .seg button{flex:1 1 auto;padding-inline:4px;white-space:nowrap}#man summary{cursor:pointer;font-weight:800;color:var(--teal);min-height:44px;display:flex;align-items:center}
+#mfound{display:grid;gap:6px;margin-top:6px}.mf{display:flex;justify-content:space-between;gap:10px;background:#f7ecd9;color:var(--ink);text-align:start}.ml{display:grid;grid-template-columns:minmax(0,1fr) 46px 30px 46px;gap:6px;align-items:center;text-align:center;padding:6px 0;border-bottom:1px solid var(--line)}.ml span{text-align:start;font-weight:700;line-height:1.35}.ml small{display:block;color:var(--mute);font-weight:500}.ml button{padding:0;font-size:20px}
+#msum{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline}#msum b{font-size:20px;color:var(--deep);font-weight:900}#msave{background:var(--red);font-size:18px;min-height:52px}
 #ticket{display:none}
 @media print{body{background:#fff;padding:0}body>*:not(#ticket){display:none!important}#ticket{display:block;font-size:15px;color:#000}#ticket h2{color:#000;font-size:24px}#ticket hr{border:0;border-top:1px dashed #000;margin:6px 0}#ticket .l{display:flex;justify-content:space-between;gap:8px}@page{margin:5mm}}
 @media(prefers-reduced-motion:no-preference){.o.new{animation:p 1.6s ease-in-out infinite}@keyframes p{50%{border-color:var(--gold)}}}
@@ -68,9 +73,9 @@ nav button{padding:8px 6px;font-size:15px}.row2{display:flex;gap:6px 14px;align-
 <body>
 <form class="login" id="login" hidden><img src="/assets/logo_circle.jpg" alt=""><h1>لوحة أبو قورة</h1><label class="mute" for="pw">كلمة السر</label><input id="pw" type="password" autocomplete="current-password" dir="ltr" required><button id="go">دخول</button><p class="err" id="lerr" role="alert"></p></form>
 <div id="app" hidden>
-<header><h1>أبو قورة</h1><button id="snd" aria-pressed="false">🔕 شغّل الصوت</button><button id="bye">خروج</button></header>
+<header><h1>أبو قورة <small id="who"></small></h1><button id="snd" aria-pressed="false">🔕 شغّل الصوت</button><button id="bye">خروج</button></header>
 <main>
-<section id="v-orders"><div class="top" id="today"></div><div id="warns"></div><label class="mute" for="q">دوّر بالكود أو الاسم أو الموبايل</label><input id="q" type="search" enterkeyhint="search" autocomplete="off"><div id="board" aria-live="polite"></div></section>
+<section id="v-orders"><button id="madd" hidden>+ سجّل طلب تليفون أو واتساب</button><div class="top" id="today"></div><div id="warns"></div><label class="mute" for="q">دوّر بالكود أو الاسم أو الموبايل</label><input id="q" type="search" enterkeyhint="search" autocomplete="off"><div id="board" aria-live="polite"></div></section>
 <section id="v-stats" hidden><div class="seg" id="range"></div><div id="stats"></div></section>
 <section id="v-edit" hidden><div class="row2"><div class="seg" id="etabs"><button data-t="dishes" aria-pressed="true">الأصناف</button><button data-t="areas" aria-pressed="false">التوصيل</button><button data-t="more" aria-pressed="false">المواعيد وغيرها</button></div><a href="/" target="_blank" rel="noopener">شوف الموقع</a></div><button class="ghost" id="undo" hidden></button>
 <div id="e-dishes"><div class="find"><div><label class="mute" for="eq">دوّر على صنف</label><input id="eq" type="search" autocomplete="off"></div><div><label class="mute" for="ecat">القسم</label><select id="ecat"></select></div><button id="enew">+ صنف جديد</button></div><div id="elist"></div></div>
@@ -78,10 +83,19 @@ nav button{padding:8px 6px;font-size:15px}.row2{display:flex;gap:6px 14px;align-
 <div id="e-more" hidden></div></section>
 <section id="v-shop" hidden><div class="grid"><div class="panel sw" id="shop"></div><div class="panel"><h2>الأصناف اللي خلصت</h2><p class="mute">دوس «خلص» والصنف يتقفل على الموقع خلال دقيقة، من غير ما يتمسح.</p><label class="mute" for="dq">دوّر على صنف</label><input id="dq" type="search" autocomplete="off"><div id="dishes"></div></div></div></section>
 </main>
-<nav aria-label="الأقسام"><button data-v="orders" aria-current="page">الطلبات<span class="badge" id="nb" hidden></span></button><button data-v="stats" id="nstats">الأرقام</button><button data-v="edit" id="nedit" hidden>تعديل الموقع</button><button data-v="shop">فتح وقفل</button></nav>
+<nav aria-label="الأقسام"><button data-v="orders" aria-current="page">الطلبات<span class="badge" id="nb" hidden></span></button><button data-v="stats" id="nstats">الأرقام</button><button data-v="edit" id="nedit">تعديل الموقع</button><button data-v="shop">فتح وقفل</button></nav>
 </div>
 <dialog id="cancel"><form method="dialog"><h2>تلغي الطلب ليه؟</h2><label class="mute" for="why">السبب</label><select id="why"><option>العميل ما ردش</option><option>العميل لغى</option><option>برة منطقة التوصيل</option><option>الصنف خلص</option><option>طلب متكرر</option><option>طلب وهمي</option><option>سبب تاني</option></select><button value="yes" style="background:var(--red)">الغي الطلب</button><button value="" class="ghost">رجوع</button></form></dialog>
 <dialog id="edit"><form novalidate></form></dialog><datalist id="sizes"></datalist>
+<dialog id="man"><form novalidate autocomplete="off"><div class="dh"><h2>طلب جديد</h2><button type="button" class="ghost" data-close>إقفل</button></div>
+<p class="mute">للتليفون والواتساب والفرع بس. طلبات الموقع بتوصل هنا لوحدها.</p>
+<div class="seg" id="msrc"><button type="button" data-src="phone">📞 تليفون</button><button type="button" data-src="wachat">💬 واتساب</button><button type="button" data-src="branch">🏪 من الفرع</button></div>
+<div><label for="m-phone">موبايل العميل</label><input id="m-phone" type="tel" inputmode="tel" dir="ltr" maxlength="17" placeholder="01xxxxxxxxx"><b class="up" id="mknown"></b></div><div><label for="m-name">الاسم</label><input id="m-name" maxlength="80"></div>
+<div class="seg" id="mmode"><button type="button" data-mode="delivery">🛵 توصيل</button><button type="button" data-mode="pickup">🏃 استلام</button></div>
+<div id="mdel"><label for="m-area">المنطقة (اكتب واختار)</label><input id="m-area" list="areas" maxlength="60"><label for="m-address">العنوان</label><input id="m-address" maxlength="300" placeholder="الشارع، العمارة، الدور، الشقة"><label for="m-landmark">علامة مميزة (اختياري)</label><input id="m-landmark" maxlength="200"></div>
+<div><label for="m-q">ضيف صنف</label><input id="m-q" type="search" placeholder="مثال: كفتة نص"><div id="mfound"></div></div><div id="mlines"></div>
+<details><summary>ملاحظات ومعاد وباقي (اختياري)</summary><label for="m-kitchen">للمطبخ</label><input id="m-kitchen" maxlength="300"><label for="m-rider">للطيار</label><input id="m-rider" maxlength="300"><label for="m-time">معاد التسليم</label><input id="m-time" maxlength="80" placeholder="مثال: النهارده 9 مساءً"><label for="m-cash">هيدفع بكام (عشان الباقي)</label><input id="m-cash" inputmode="numeric" dir="ltr" maxlength="7"></details>
+<div id="msum"></div><p class="err" id="merr" role="alert"></p><button id="msave">سجّل الطلب</button></form></dialog><datalist id="areas"></datalist>
 <div id="ticket"></div><div id="toast" role="status" hidden></div>
 <script src="/data.js?v=14"></script>
 <script>
@@ -90,7 +104,7 @@ const $=(q)=>document.querySelector(q),esc=(s)=>String(s??'').replace(/[&<>"']/g
 const egp=(n)=>Math.round(n||0).toLocaleString('en-US')+' ج.م',nf=(n)=>(n||0).toLocaleString('en-US');
 const ST={new:'جديد',confirmed:'اتأكد',kitchen:'بيتحضّر',out:'خرج للتوصيل',done:'اتسلم',cancelled:'اتلغى'};
 const NEXT={new:['confirmed','✅ أكّد الطلب'],confirmed:['kitchen','🔥 على الفحم'],kitchen:['out','🛵 خرج للتوصيل'],out:['done','🏠 اتسلم']};
-const SRC={direct:'دخل على طول',google:'جوجل',facebook:'فيسبوك',instagram:'إنستجرام',tiktok:'تيك توك',whatsapp:'واتساب',ai:'ChatGPT ومساعدين الذكاء',search:'محركات بحث تانية',qr:'كود QR',other:'مواقع تانية'};
+const SRC={direct:'دخل على طول',google:'جوجل',facebook:'فيسبوك',instagram:'إنستجرام',tiktok:'تيك توك',whatsapp:'واتساب',ai:'ChatGPT ومساعدين الذكاء',search:'محركات بحث تانية',qr:'كود QR',phone:'تليفون',wachat:'واتساب (اتسجل بإيد)',branch:'من الفرع',other:'مواقع تانية'};
 const PAGES={'/':'صفحة الطلب','/menu':'المنيو','/grills':'المشويات','/trays':'الصواني','/tagines':'الطواجن','/delivery':'التوصيل','/kababgy-hadayek-october':'كبابجي حدائق أكتوبر'};
 const DEV={mobile:'موبايل',desktop:'كمبيوتر',tablet:'تابلت'};
 let role='',view='orders',data=null,days=7,known=null,timer,sound=false,audio,off=0;
@@ -112,12 +126,13 @@ function card(o){
   const fin=o.status==='done'||o.status==='cancelled',late=o.status==='new'&&Date.now()+off-o.at>5*60000,nx=NEXT[o.status],pick=o.mode==='pickup',label=(s)=>pick&&s==='out'?'جاهز للاستلام':ST[s];
   const wa=encodeURIComponent(`أهلاً ${o.name} 👋\nمعاك كبابجي أبو قورة، بخصوص طلبك ${o.code} بإجمالي ${egp(o.total)}.`);
   return`<article class="o ${o.status==='new'?'new':''} ${late?'late':''} ${fin?'fin':''}">
-  <div class="row"><b>${esc(o.code)}</b><span class="tag ${o.status}">${label(o.status)}</span>${o.test?'<span class="tag t">تجربة</span>':''}<span class="sp"></span><span class="mute">${clock(o.at)} · ${ago(o.at)}</span></div>
+  <div class="row"><b>${esc(o.code)}</b><span class="tag ${o.status}">${label(o.status)}</span>${o.test?'<span class="tag t">تجربة</span>':''}${HAND[o.src]?`<span class="tag">${HAND[o.src]}</span>`:''}<span class="sp"></span><span class="mute">${clock(o.at)} · ${ago(o.at)}</span></div>
   ${late?'<b class="down">⏰ متأخر، محدش أكّده لسه</b>':''}
   <div><b>${esc(o.name)}</b> <span class="mute">${o.past?`عميل راجع، طلب ${nf(o.past)} مرة قبل كده`:'أول طلب'}</span><br><a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a></div>
   <div>${pick?'🏃 استلام من الفرع':`🛵 <b>${esc(o.area)}</b> · ${esc(o.address)}${o.landmark?`<br>📌 ${esc(o.landmark)}`:''}${o.lat!=null&&o.lng!=null?`<br><a target="_blank" rel="noopener" href="https://maps.google.com/?q=${+o.lat},${+o.lng}">افتح الخريطة</a>`:''}`}${o.time?`<br>🗓️ <b>متجدول: ${esc(o.time)}</b>`:''}</div>
   <div class="items">${o.items.map((i)=>`<div><b>${nf(i.q)}×</b><span>${esc(i.n)}${i.note?`<small>${esc(i.note)}</small>`:''}</span><span>${nf(i.p*i.q)}</span></div>`).join('')}</div>
   ${o.kitchen?`<div>⚠️ للمطبخ: <b>${esc(o.kitchen)}</b></div>`:''}${o.rider?`<div>📝 للطيار: ${esc(o.rider)}</div>`:''}
+  ${o.log.length?`<div class="mute">${o.log.slice(-3).map((l)=>`${l.s==='added'?'اتسجل':label(l.s)} ${clock(l.at)} (${l.by==='owner'?'الإدارة':'الموظفين'})`).join(' ← ')}</div>`:''}
   <div class="row"><span class="total">${egp(o.total)}</span><span class="mute">توصيل ${o.fee?egp(o.fee):'ببلاش'} · كاش</span></div>
   ${o.cash_with>o.total?`<div>💵 معاه ${egp(o.cash_with)}، جهّز باقي <b>${egp(o.cash_with-o.total)}</b></div>`:''}${o.odd?'<b class="down">الحساب مش مظبوط، راجعه قبل ما تأكد.</b>':''}
   ${o.reason?`<div class="mute">سبب الإلغاء: ${esc(o.reason)}</div>`:''}
@@ -125,13 +140,13 @@ function card(o){
 function draw(){
   const L=data.orders,q=$('#q').value.trim(),open=L.filter((o)=>!['done','cancelled'].includes(o.status)),fresh=open.filter((o)=>o.status==='new'),rest=open.filter((o)=>o.status!=='new'),fin=L.filter((o)=>['done','cancelled'].includes(o.status));
   const sec=(t,a)=>a.length?`<h2 style="margin-top:16px">${t} (${nf(a.length)})</h2><div class="list">${a.map(card).join('')}</div>`:'';
-  $('#today').innerHTML=`<div>طلبات النهارده<b>${nf(data.today.n)}</b></div><div>المبيعات<b>${nf(data.today.sales)}</b></div><div>مستنيين رد<b class="${fresh.length?'down':''}">${nf(fresh.length)}</b></div>`;
+  $('#today').innerHTML=`<div>طلبات النهارده<b>${nf(data.today.n)}</b></div>${role==='owner'?`<div>المبيعات<b>${nf(data.today.sales)}</b></div>`:''}<div>مستنيين رد<b class="${fresh.length?'down':''}">${nf(fresh.length)}</b></div>`;
   $('#warns').innerHTML=data.telegram?'':'<p class="warn">تنبيهات تيليجرام لسه مش متوصلة. سيب الصفحة دي مفتوحة والصوت شغال عشان تعرف بالطلب الجديد.</p>';
   $('#board').innerHTML=q?sec('نتايج البحث',L)||'<p class="mute" style="padding:20px 0">مفيش طلب بالكلام ده.</p>':(sec('جديد',fresh)+sec('شغالين عليه',rest)+sec('خلص النهارده',fin))||'<p class="mute" style="padding:30px 0;text-align:center">مفيش طلبات لسه. أول طلب هيظهر هنا لوحده.</p>';
   if(!q){const b=$('#nb');b.hidden=!fresh.length;b.textContent=fresh.length;document.title=(fresh.length?`(${fresh.length}) `:'')+'لوحة أبو قورة'}}
 async function load(){
   clearTimeout(timer);const q=$('#q').value.trim();
-  try{const d=await api('orders'+(q?'?q='+encodeURIComponent(q):''));off=d.now-Date.now();data=d;role=d.role;$('#nstats').hidden=$('#nedit').hidden=role!=='owner';draw();
+  try{const d=await api('orders'+(q?'?q='+encodeURIComponent(q):''));off=d.now-Date.now();data=d;role=d.role;$('nav').hidden=role!=='owner';$('#madd').hidden=!d.canAdd;$('#who').textContent=role==='owner'?'الإدارة':'الموظفين';draw();
     if(!q){const fresh=d.orders.filter((o)=>o.status==='new'),ids=new Set(d.orders.map((o)=>o.n));if(known){const add=fresh.filter((o)=>!known.has(o.n));if(add.length)ring(add[0])}known=ids;if(fresh.length&&known)beep()}
     $('#toast').textContent==='مفيش اتصال، بحاول تاني…'&&($('#toast').hidden=true)}
   catch(e){if(e===0)return;toast('مفيش اتصال، بحاول تاني…')}
@@ -178,8 +193,9 @@ async function setShop(b){const d=await api('store',b).catch(()=>null);if(d?.ok)
 function drawShop(){
   $('#shop').innerHTML=`<h2>استقبال الطلبات</h2><p><b class="${shop.open?'up':'down'}">${shop.open?'🟢 الموقع بيستقبل طلبات':'🔴 الموقع واقف، مفيش أي طلبات جديدة'}</b></p><button id="tog" class="${shop.open?'danger':''}">${shop.open?'وقّف الطلبات دلوقتي':'افتح الطلبات'}</button>
   <label class="mute" for="msg">الوقف بيقفل كل الطلبات، حتى المتجدولة. رسالة تظهر للعميل (اختياري)</label><input id="msg" maxlength="120" value="${esc(shop.msg)}" placeholder="مثال: زحمة شديدة، راجعين الساعة 9"><button class="ghost" id="msgs">احفظ الرسالة</button>
-  <h3>زحمة؟ زوّد وقت التوصيل</h3><div class="seg">${[0,15,30,45,60].map((m)=>`<button data-b="${m}" aria-pressed="${m===shop.busy}">${m?'+'+m+' دقيقة':'عادي'}</button>`).join('')}</div>`;
-  $('#tog').onclick=()=>setShop({open:!shop.open});$('#msgs').onclick=()=>setShop({msg:$('#msg').value});document.querySelectorAll('[data-b]').forEach((b)=>b.onclick=()=>setShop({busy:+b.dataset.b}));drawDishes()}
+  <h3>زحمة؟ زوّد وقت التوصيل</h3><div class="seg">${[0,15,30,45,60].map((m)=>`<button data-b="${m}" aria-pressed="${m===shop.busy}">${m?'+'+m+' دقيقة':'عادي'}</button>`).join('')}</div>
+  <h3>الموظفين يسجّلوا طلبات؟</h3><p class="mute">طلبات التليفون والواتساب والفرع. لو مقفول، الموظف بيستقبل الطلبات ويتابعها بس.</p><div class="seg"><button data-sa="1" aria-pressed="${!!shop.staffAdd}">مسموح</button><button data-sa="" aria-pressed="${!shop.staffAdd}">مقفول</button></div>`;
+  $('#tog').onclick=()=>setShop({open:!shop.open});$('#msgs').onclick=()=>setShop({msg:$('#msg').value});document.querySelectorAll('[data-b]').forEach((b)=>b.onclick=()=>setShop({busy:+b.dataset.b}));document.querySelectorAll('[data-sa]').forEach((b)=>b.onclick=()=>setShop({staffAdd:!!b.dataset.sa}));drawDishes()}
 const DISHES=()=>dishes().filter((i)=>!i.hidden).map((i)=>i.cat==='sawani'?{...i,ar:'صينية '+i.ar}:i),fold=(s)=>s.replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي');
 function drawDishes(){const q=fold($('#dq').value.trim()),out=new Set(shop.out),a=DISHES().filter((i)=>q?fold(i.ar).includes(q):out.has(i.id)).slice(0,40);
   $('#dishes').innerHTML=(q||a.length?'':'<p class="mute" style="padding:12px 0">كل الأصناف متاحة. اكتب اسم الصنف اللي خلص.</p>')+(q&&!a.length?'<p class="mute" style="padding:12px 0">مفيش صنف بالاسم ده.</p>':'')+a.map((i)=>`<div class="dish ${out.has(i.id)?'off':''}"><span>${esc(i.ar)}</span><button class="${out.has(i.id)?'':'danger'}" data-id="${esc(i.id)}" data-out="${out.has(i.id)?0:1}">${out.has(i.id)?'رجّعه':'خلص'}</button></div>`).join('')+(out.size?'<button class="ghost" style="margin-top:10px;width:100%" data-clear="1">رجّع كل الأصناف</button>':'')}
@@ -273,6 +289,41 @@ $('#etabs').onclick=(e)=>{const b=e.target.closest('[data-t]');if(b&&ed){tab=b.d
 $('#eq').oninput=drawList;$('#ecat').onchange=drawList;$('#elist').onclick=(e)=>{const b=e.target.closest('[data-id]');if(b)openDish(dishes().find((i)=>i.id===b.dataset.id))};
 $('#enew').onclick=()=>{const c=$('#ecat').value;openDish({cat:c&&c!=='hidden'?c:'grill',tags:[]})};
 $('#undo').onclick=async()=>{const u=$('#undo');u.disabled=true;await save({op:'undo'},'رجع زي ما كان ✅');u.disabled=false};
+
+// ---------- an order typed in by hand ----------
+let cat=null,mo=null; // cat = { list, areas, set }, mo = the order being typed
+const HAND={phone:'📞 تليفون',wachat:'💬 واتساب',branch:'🏪 من الفرع'};
+async function openManual(){const d=await api('catalog').catch((e)=>e===0?0:null);if(d===0)return;if(!d?.ok)return toast(d?.error||'ما فتحش. اتأكد من النت وجرّب تاني.');
+  const m=mergeMenu({items:ITEMS0,sawani:SAWANI0,areas:AREAS0},d.menu),out=new Set(d.out),list=[];
+  for(const i of[...m.sawani,...m.items]){if(i.hidden)continue;const n=(i.cat==='sawani'?'صينية ':'')+i.ar;for(const v of i.v||[null])for(const s of i.style||[null])list.push({id:i.id,k:v?.k,s:s?.k,n:n+(v?` (${v.ar})`:'')+(s?` – ${s.ar}`:''),p:v?v.p:i.p,out:out.has(i.id)})}
+  for(const[k,a]of Object.entries(ADD))list.push({id:'x:'+k,n:'إضافة: '+a.ar,p:d.menu.extras?.[k]??a.p});
+  cat={list,areas:m.areas,set:{...DEFAULT_SETTINGS,...d.menu.settings}};mo={key:crypto.randomUUID(),src:'phone',mode:'delivery',items:[]};
+  $('#areas').innerHTML=Object.keys(m.areas).map((a)=>`<option value="${esc(a)}">`).join('');
+  $('#man form').reset();$('#merr').textContent='';$('#mknown').textContent='';drawManual();drawFound();$('#man').showModal();$('#man').scrollTop=0}
+const manFee=(sub)=>{if(mo.mode==='pickup')return 0;const a=cat.areas[$('#m-area').value.trim()];if(!a)return null;return cat.set.freeDelivery>0&&sub>=cat.set.freeDelivery&&a.fee<=cat.set.freeDeliveryMaxFee?0:a.fee};
+function drawManual(){
+  document.querySelectorAll('#msrc button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.src===mo.src));document.querySelectorAll('#mmode button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.mode===mo.mode));
+  $('#mdel').hidden=mo.mode==='pickup';const sub=mo.items.reduce((t,i)=>t+i.p*i.q,0),fee=manFee(sub);
+  $('#mlines').innerHTML=mo.items.map((i,x)=>`<div class="ml"><span>${esc(i.n)}<small>${nf(i.p*i.q)} ج.م</small></span><button type="button" class="ghost" data-less="${x}" aria-label="قلّل ${esc(i.n)}">${i.q>1?'−':'✕'}</button><b>${nf(i.q)}</b><button type="button" class="ghost" data-more="${x}" aria-label="زوّد ${esc(i.n)}">+</button></div>`).join('')||'<p class="mute">لسه مفيش أصناف.</p>';
+  $('#msum').innerHTML=`<span>الأصناف ${egp(sub)}</span><span>التوصيل ${fee===null?'اختار المنطقة':fee?egp(fee):'ببلاش'}</span><b>الإجمالي ${egp(sub+(fee||0))}</b>`}
+function drawFound(){const q=fold($('#m-q').value.trim());$('#mfound').innerHTML=q?cat.list.map((i,x)=>[i,x]).filter(([i])=>q.split(/\s+/).every((w)=>fold(i.n).includes(w))).slice(0,14).map(([i,x])=>`<button type="button" class="mf" data-add="${x}" ${i.out?'disabled':''}><span>${esc(i.n)}</span><b>${i.out?'خلص':nf(i.p)}</b></button>`).join('')||'<p class="mute">مفيش صنف بالاسم ده.</p>':''}
+$('#m-q').oninput=drawFound;$('#m-q').onkeydown=(e)=>{if(e.key==='Enter')e.preventDefault()};$('#m-area').oninput=drawManual;
+// A customer who ordered before: fill in the rest from the last order.
+let lk;$('#m-phone').oninput=()=>{clearTimeout(lk);$('#mknown').textContent='';const p=digits($('#m-phone').value).replace(/\D/g,'').replace(/^20(?=1)/,'0');if(!/^01[0125]\d{8}$/.test(p))return;
+  lk=setTimeout(async()=>{const d=await api('orders?q='+p).catch(()=>null),o=d?.orders?.find((x)=>x.phone===p&&!x.test);if(!o||!mo)return;const last=d.orders.find((x)=>x.phone===p&&x.mode==='delivery'&&cat.areas[x.area]);
+    $('#mknown').textContent=`عميل قديم: ${o.name}. راجع العنوان معاه.`;const put=(id,v)=>{if(!$(id).value.trim()&&v)$(id).value=v};put('#m-name',o.name);if(last){put('#m-area',last.area);put('#m-address',last.address);put('#m-landmark',last.landmark)}drawManual()},350)};
+$('#man').onclick=(e)=>{const b=e.target.closest('button');if(!b||b.id==='msave')return;const s=b.dataset;
+  if('close'in s)return $('#man').close();
+  if(s.src){mo.src=s.src;if(s.src==='branch')mo.mode='pickup'}else if(s.mode)mo.mode=s.mode;
+  else if(s.add){const i=cat.list[+s.add],h=mo.items.find((x)=>x.id===i.id&&x.k===i.k&&x.s===i.s);h?h.q++:mo.items.push({...i,q:1});$('#m-q').value='';drawFound();$('#m-q').focus()}
+  else if(s.more)mo.items[+s.more].q++;else if(s.less){const i=mo.items[+s.less];if(--i.q<1)mo.items.splice(+s.less,1)}
+  drawManual()};
+$('#man form').onsubmit=async(e)=>{e.preventDefault();const b=$('#msave'),v=(id)=>$('#m-'+id).value;$('#merr').textContent='';b.disabled=true;b.textContent='بيتسجل…';
+  const d=await api('manual',{key:mo.key,src:mo.src,mode:mo.mode,phone:digits(v('phone')),name:v('name'),area:v('area').trim(),address:v('address'),landmark:v('landmark'),time:v('time'),cash:digits(v('cash')),kitchen:v('kitchen'),rider:v('rider'),items:mo.items.map(({id,k,s,q})=>({id,k,s,q}))}).catch((x)=>x===0?{gone:1}:null);
+  b.disabled=false;b.textContent='سجّل الطلب';if(d?.gone)return $('#man').close();
+  if(!d?.ok){$('#merr').textContent=d?.error||'ما اتسجلش. اتأكد من النت وجرّب تاني، مش هيتكرر.';return}
+  $('#man').close();toast(`الطلب ${d.code} اتسجل ✅`);$('#q').value='';load()};
+$('#madd').onclick=openManual;
 
 function show(v){view=v;for(const k of['orders','stats','edit','shop'])$('#v-'+k).hidden=k!==v;document.querySelectorAll('nav button').forEach((b)=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);if(v==='stats')stats();if(v==='edit')loadEdit();if(v==='shop')api('store').then(async(d)=>{shop=d;if(role==='owner'&&!ed){const m=await api('menu').catch(()=>null);if(m?.ok)ed=m}drawShop()}).catch(()=>{})}
 $('nav').onclick=(e)=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};

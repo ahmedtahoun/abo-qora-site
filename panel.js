@@ -5,11 +5,11 @@
 //          GET  /store.js    open/closed, busy, sold-out dishes and the owner's menu edits: read by the site before the menu is drawn
 //          GET  /u/….jpg     dish photos the owner uploaded
 // Staff:   /api/admin/…      needs the cookie from POST /api/admin/login
-// Secrets (Cloudflare, never in git): OWNER_PASSWORD (everything), STAFF_PASSWORD (orders and sold-out only, optional),
+// Secrets (Cloudflare, never in git): OWNER_PASSWORD (everything), STAFF_PASSWORD (follow orders, and add them when the owner allows it; optional),
 //          TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (alerts, optional).
 import { DurableObject } from 'cloudflare:workers';
 import { BASE, mergeMenu } from './menu-data.js';
-import { edit } from './menu-edit.js';
+import { edit, manualOrder, BY_HAND } from './menu-edit.js';
 
 const MIN = 60000, DAY = 86400000, LATE_MIN = 5, MAX_PHOTO = 600000, KEEP_EDITS = 30;
 export const STATUS = { new: 'جديد', confirmed: 'اتأكد', kitchen: 'بيتحضّر', out: 'خرج للتوصيل', done: 'اتسلم', cancelled: 'اتلغى' };
@@ -72,7 +72,7 @@ export async function panel(req, env, url, ctx) {
     await store(env).hit({ vid: await visitor(req, env), step: STEP[b.t], src: source(b), page: str(b.p, 60) || '/', dev: /ipad|tablet/i.test(ua) ? 'tablet' : /mobi|android|iphone/i.test(ua) ? 'mobile' : 'desktop', city: str(req.cf?.city, 60), country: str(req.cf?.country, 2) });
     return json({ ok: true });
   }
-  if (p.startsWith('/api/admin/')) return admin(req, env, url);
+  if (p.startsWith('/api/admin/')) return admin(req, env, url, ctx);
   return json({ ok: false, error: 'not found' }, 404);
 }
 
@@ -150,7 +150,7 @@ export async function session(req, env) {
   return pw && same(await sign(`${c[1]}.${c[2]}`, pw), c[3]) ? c[1] : null;
 }
 
-async function admin(req, env, url) {
+async function admin(req, env, url, ctx) {
   const p = url.pathname.slice('/api/admin/'.length), post = req.method === 'POST';
   if (p === 'login' && post) {
     if (!env.OWNER_PASSWORD) return json({ ok: false, error: 'setup' }, 503);
@@ -167,10 +167,17 @@ async function admin(req, env, url) {
   const role = await session(req, env);
   if (!role) return json({ ok: false, error: 'login', setup: !env.OWNER_PASSWORD }, 401);
   const s = store(env), days = Math.min(400, Math.max(1, num(url.searchParams.get('days')) || 1));
-  if (p === 'orders') return json({ ok: true, role, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), ...(await s.board(str(url.searchParams.get('q'), 40))) });
+  if (p === 'orders') return json({ ok: true, role, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), ...(await s.board(str(url.searchParams.get('q'), 40), role)) });
   if (p === 'order' && post) { const b = await body(req); return json(await s.move(num(b?.n, 1e9), str(b?.status, 12), str(b?.reason, 120), role)); }
-  if (p === 'store') return json(post ? await s.setShop((await body(req)) || {}) : await s.shop());
-  if (role !== 'owner') return json({ ok: false, error: 'owner only' }, 403);
+  if ((p === 'catalog' || p === 'manual') && role !== 'owner' && !(await s.staffCanAdd())) return json({ ok: false, error: 'الإدارة قافلة تسجيل الطلبات للموظفين.' }, 403);
+  if (p === 'catalog') return json(await s.catalog());
+  if (p === 'manual' && post) {
+    const r = await s.addManual((await body(req)) || {}, role);
+    if (r.isNew) ctx.waitUntil(s.alertNew(r.n));
+    return json(r.ok ? { ok: true, code: r.code } : r);
+  }
+  if (role !== 'owner') return json({ ok: false, error: 'owner only' }, 403); // staff: orders only
+  if (p === 'store') return json(await s.ownerShop(post ? (await body(req)) || {} : null));
   if (p === 'stats') return json(await s.stats(days));
   if (p === 'menu') { if (!post) return json(await s.menuForOwner()); const b = await body(req); return json(b ? await s.editMenu(b) : { ok: false, error: 'مش مفهوم.' }); }
   if (p === 'photo' && post) {
@@ -237,6 +244,20 @@ export class Panel extends DurableObject {
     if (!at) await this.ctx.storage.setAlarm(now + LATE_MIN * MIN);
     return { n, isNew: true };
   }
+  // Typed in by staff: they have already spoken to the customer, so it starts confirmed. The key makes a second tap harmless.
+  catalog() { return { ok: true, menu: this.get('menu', {}), out: this.shop().out }; }
+  async addManual(b, by) {
+    if (!/^[\w-]{16,64}$/.test(b.key || '')) return { ok: false, error: 'اقفل الصفحة وافتحها تاني.' };
+    const had = this.one('SELECT code FROM orders WHERE key=?', b.key);
+    if (had) return { ok: true, code: had.code, isNew: false };
+    const r = manualOrder(b, this.get('menu', {}), this.shop().out, BASE, mergeMenu);
+    if (r.error) return { ok: false, error: r.error };
+    let code;
+    do code = 'AQ-' + (1000 + Math.floor(Math.random() * 9000)); while (this.one('SELECT 1 AS x FROM orders WHERE code=? AND at>?', code, Date.now() - 30 * DAY));
+    const { n, isNew } = await this.addOrder({ ...r.o, key: b.key, code });
+    if (isNew) this.sql.exec("UPDATE orders SET status='confirmed', src=?, log=? WHERE n=?", r.src, JSON.stringify([{ s: 'added', at: Date.now(), by }]), n);
+    return { ok: true, code, n, isNew };
+  }
   statusOf(key) { const r = this.one('SELECT status, reason FROM orders WHERE key=?', key); return r ? { ok: true, status: r.status, reason: r.reason || '' } : null; }
   out(r) {
     const past = this.one("SELECT COUNT(*) AS c FROM orders WHERE phone=? AND n<? AND test=0 AND status!='cancelled'", r.phone, r.n).c;
@@ -246,14 +267,14 @@ export class Panel extends DurableObject {
     return { ...o, items: JSON.parse(r.items), log: JSON.parse(r.log), past };
   }
   // The board: everything still open, plus today's finished orders. With `q`: a search over every order.
-  board(q) {
+  board(q, role) {
     const day = cairoDay(Date.now());
     const like = `%${q.replace(/[\\%_]/g, '\\$&').slice(0, 20)}%`;
     const rows = q
       ? this.all("SELECT * FROM orders WHERE code LIKE ? ESCAPE '\\' OR phone LIKE ? ESCAPE '\\' OR name LIKE ? ESCAPE '\\' ORDER BY n DESC LIMIT 60", like, like, like)
       : this.all(`SELECT * FROM orders WHERE status IN ${OPEN} OR day=? ORDER BY n DESC LIMIT 300`, day);
     const t = this.one("SELECT COUNT(*) AS n, COALESCE(SUM(total),0) AS sales FROM orders WHERE day=? AND test=0 AND status!='cancelled'", day);
-    return { now: Date.now(), orders: rows.map((r) => this.out(r)), today: t };
+    return { now: Date.now(), orders: rows.map((r) => this.out(r)), canAdd: role === 'owner' || this.staffCanAdd(), today: role === 'owner' ? t : { n: t.n } };
   }
   move(n, status, reason, by) {
     if (!(status in STATUS)) return { ok: false, error: 'status' };
@@ -269,6 +290,12 @@ export class Panel extends DurableObject {
   // ---------- open / closed, busy, sold out ----------
   // `mv` goes up with every menu edit, so an open page knows its prices are old. The edits themselves only go out in /store.js.
   shop(withMenu = false) { const mv = this.get('mv', 0); return { open: true, msg: '', busy: 0, out: [], ...this.get('shop', {}), mv, ...(withMenu && mv ? { menu: this.get('menu', {}) } : {}) }; }
+  // Kept apart from the shop's settings, because those are public in /api/store.
+  staffCanAdd() { return this.get('staffAdd', false); }
+  ownerShop(b) {
+    if (typeof b?.staffAdd === 'boolean') this.set('staffAdd', b.staffAdd);
+    return { ...(b ? this.setShop(b) : this.shop()), staffAdd: this.staffCanAdd() };
+  }
   setShop(b) {
     const { mv, ...s } = this.shop();
     if (typeof b.open === 'boolean') s.open = b.open;
@@ -367,14 +394,14 @@ export class Panel extends DurableObject {
   async alertNew(n) {
     const r = this.one('SELECT * FROM orders WHERE n=?', n);
     if (!r) return;
-    const o = this.out(r);
-    await this.tell([`${o.test ? '🧪 تجربة · ' : ''}🔥 طلب جديد ${o.code} · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}${o.past ? ` (طلب ${o.past} مرة قبل كده)` : ' (أول طلب)'}`,
+    const o = this.out(r), hand = BY_HAND[r.src]; // hand: typed in by staff
+    await this.tell([`${o.test ? '🧪 تجربة · ' : ''}${hand ? `✍️ طلب ${hand} اتسجل` : '🔥 طلب جديد'} ${o.code} · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}${o.past ? ` (طلب ${o.past} مرة قبل كده)` : ' (أول طلب)'}`,
       o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}${o.landmark ? `\n📌 ${o.landmark}` : ''}`, o.time ? `🗓️ متجدول: ${o.time}` : '⚡ فوري', '',
       ...o.items.map((i) => `• ${i.q}× ${i.n}${i.note ? ` («${i.note}»)` : ''}`), '', `التوصيل: ${o.fee ? egp(o.fee) : 'ببلاش'} · الإجمالي: ${egp(o.total)} كاش`,
       ...(o.cash_with > o.total ? [`💵 معاه ${egp(o.cash_with)}، جهّز باقي ${egp(o.cash_with - o.total)}`] : []), ...(o.kitchen ? [`⚠️ للمطبخ: ${o.kitchen}`] : []), ...(o.rider ? [`📝 للطيار: ${o.rider}`] : []),
       // Sent in the few seconds before the customer's page heard about it, or from a page opened long ago.
-      ...(this.shop().open ? [] : ['🔴 الطلب ده اتبعت والموقع واقف. كلّم العميل.']),
-      ...(o.odd ? ['⚠️ الحساب مش مظبوط، راجعه قبل ما تأكد.'] : []), '', 'لو رسالة الواتساب ما وصلتش، كلّم العميل على رقمه.'].join('\n'));
+      ...(hand || this.shop().open ? [] : ['🔴 الطلب ده اتبعت والموقع واقف. كلّم العميل.']),
+      ...(o.odd ? ['⚠️ الحساب مش مظبوط، راجعه قبل ما تأكد.'] : []), ...(hand ? [] : ['', 'لو رسالة الواتساب ما وصلتش، كلّم العميل على رقمه.'])].join('\n'), !!hand);
   }
   // Five minutes after an order: if nobody has touched it, say so once.
   async alarm() {

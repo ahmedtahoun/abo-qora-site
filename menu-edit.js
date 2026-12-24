@@ -131,3 +131,36 @@ export function edit(menu, b, base, merge, newId) {
   }
   return no('مش مفهوم.');
 }
+
+// ---------- an order typed in by staff (phone, WhatsApp, at the branch) ----------
+// Staff choose dishes; the prices and the delivery fee always come from the menu here, never from the form.
+export const BY_HAND = { phone: 'تليفون', wachat: 'واتساب', branch: 'من الفرع' };
+export function manualOrder(b, menu, soldOut, base, merge) {
+  const now = merge(base, menu || {}), set = { ...base.settings, ...menu?.settings }, items = [];
+  const phone = String(b.phone || '').replace(/[^\d]/g, '').replace(/^20(?=1)/, '0'), name = str(b.name, 80), pickup = b.mode === 'pickup';
+  if (!own(BY_HAND, b.src)) return no('اختار الطلب جه منين.');
+  if (!/^01[0125]\d{8}$/.test(phone)) return no('رقم الموبايل لازم يكون 11 رقم ويبدأ بـ 01.');
+  if (!name) return no('اكتب اسم العميل.');
+  for (const l of (Array.isArray(b.items) ? b.items : []).slice(0, 60)) {
+    const q = int(l?.q, 1, 200), id = String(l?.id || '');
+    if (!q) return no('راجع عدد الأصناف.');
+    if (id.startsWith('x:')) {
+      const x = id.slice(2);
+      if (!own(base.extras, x)) return no('في إضافة مش موجودة في المنيو.');
+      items.push({ id, n: 'إضافة: ' + base.extras[x].ar, q, p: own(menu?.extras, x) ? menu.extras[x] : base.extras[x].p, note: '' });
+      continue;
+    }
+    const i = [...now.sawani, ...now.items].find((x) => x.id === id && !x.hidden), v = i?.v?.find((x) => x.k === l.k), s = i?.style?.find((x) => x.k === l.s);
+    if (!i || (i.v && !v)) return no('في صنف اتغير في المنيو. امسحه وضيفه تاني.');
+    if (soldOut.includes(id)) return no('«' + i.ar + '» خلص.');
+    items.push({ id, n: (i.cat === 'sawani' ? 'صينية ' : '') + i.ar + (v ? ` (${v.ar})` : '') + (s ? ` – ${s.ar}` : ''), q, p: v ? v.p : i.p, note: '' });
+  }
+  if (!items.length) return no('ضيف صنف واحد على الأقل.');
+  const area = String(b.area || ''), address = str(b.address, 300), sub = items.reduce((t, i) => t + i.p * i.q, 0);
+  if (!pickup && !own(now.areas, area)) return no('اختار المنطقة من القايمة.');
+  if (!pickup && !address) return no('اكتب العنوان.');
+  let fee = pickup ? 0 : now.areas[area].fee;
+  if (set.freeDelivery > 0 && sub >= set.freeDelivery && fee <= set.freeDeliveryMaxFee) fee = 0;
+  return { o: { name, phone, mode: pickup ? 'pickup' : 'delivery', area: pickup ? '' : area, address: pickup ? '' : address, landmark: pickup ? '' : str(b.landmark, 200), lat: null, lng: null, items, sub, fee, total: sub + fee,
+    cash_with: int(b.cash, 0, 1000000) || 0, time: str(b.time, 80), when_ts: null, kitchen: str(b.kitchen, 300), rider: str(b.rider, 300), lang: 'ar', odd: 0, test: 0, vid: '' }, src: b.src };
+}
