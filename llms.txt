@@ -181,7 +181,6 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Dynamite Meal (وجبة الديناميت): EGP 240 — Quarter chicken, ⅛ kofta, rice & veg
 - Single Meal (وجبة السنجل): EGP 225 — Quarter chicken, ⅛ kofta & rice
 - Kebab Meal (وجبة الكباب): EGP 360 — ⅛ kebab, ⅛ kofta, ⅛ shish & rice
-- Abo Qora Tablia (طبلية أبو قورة): EGP 2875 — Meat ma'ammar rice, 8 roqaq, potato & meat tagine, trotter fatta, oxtail, half chicken, roast duck, 6 molokhia & 6 soups
 - Abo Qora Grill Board (شواية أبو قورة): EGP 865 — Kebab, kofta, sujuk, tarb, shish, steak, breast & hawawshi
 
 ### Sandwiches (الساندويتشات)
@@ -203,6 +202,7 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Molokhia & Trotters Tagine (طاجن ملوخية بالكوارع): EGP 425
 - Braised Beef Tagine (طاجن لحمة محمرة): EGP 325
 - Cabbage & Beef Tagine (طاجن كرنب باللحمة): EGP 370
+- Vine Leaves & Beef Tagine (طاجن ورق عنب باللحمة): EGP 380
 - Orzo & Beef Tagine (طاجن لسان عصفور باللحمة): EGP 340
 - Mixed Veg & Beef (خضار مشكل باللحمة): EGP 330
 - Beef with Onions (لحمة بالبصل): EGP 315
@@ -242,7 +242,6 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Orzo Soup (شوربة لسان عصفور): EGP 40
 - Lentil Soup (شوربة عدس): EGP 45
 - Boneless Trotters Soup (شوربة كوارع مخلية): EGP 165
-- Pigeon Soup (شوربة حمام): EGP 185
 - Cream of Chicken (شوربة كريمة بالفراخ): EGP 105
 
 ### Rice (الرز)

@@ -86,6 +86,7 @@ header small{font:700 14px Cairo,sans-serif;background:rgba(255,255,255,.16);bor
 <nav aria-label="الأقسام"><button data-v="orders" aria-current="page">الطلبات<span class="badge" id="nb" hidden></span></button><button data-v="stats" id="nstats">الأرقام</button><button data-v="edit" id="nedit">تعديل الموقع</button><button data-v="shop" id="nshop">فتح وقفل</button></nav>
 </div>
 <dialog id="cancel"><form method="dialog"><h2>تلغي الطلب ليه؟</h2><label class="mute" for="why">السبب</label><select id="why"><option>العميل ما ردش</option><option>العميل لغى</option><option>برة منطقة التوصيل</option><option>الصنف خلص</option><option>طلب متكرر</option><option>طلب وهمي</option><option>سبب تاني</option></select><button value="yes" style="background:var(--red)">الغي الطلب</button><button value="" class="ghost">رجوع</button></form></dialog>
+<dialog id="feed"><form novalidate><h2>سعر التوصيل</h2><p class="mute" id="fwhere"></p><label for="farea">أقرب منطقة عندنا (بسعرها)</label><select id="farea"></select><div id="fown"><label for="fnum">أو اكتب السعر بنفسك (ج.م)</label><input id="fnum" inputmode="numeric" dir="ltr" maxlength="4"></div><b class="down" id="ferr" role="alert"></b><button>سجّل السعر</button><button type="button" class="ghost" id="fback">رجوع</button></form></dialog>
 <dialog id="edit"><form novalidate></form></dialog><datalist id="sizes"></datalist>
 <dialog id="man"><form novalidate autocomplete="off"><div class="dh"><h2>طلب جديد</h2><button type="button" class="ghost" data-close>إقفل</button></div>
 <p class="mute">للتليفون والواتساب والفرع بس. طلبات الموقع بتوصل هنا لوحدها.</p>
@@ -122,21 +123,30 @@ $('#bye').onclick=async()=>{await api('logout',{}).catch(()=>{});gate()};
 // ---------- orders ----------
 const ago=(t)=>{const m=Math.max(0,Math.round((Date.now()+off-t)/60000));return m<1?'دلوقتي':m<60?`من ${m} دقيقة`:m<1440?`من ${Math.floor(m/60)} س ${m%60} د`:new Date(t).toLocaleDateString('ar-EG',{day:'numeric',month:'long'})};
 const clock=(t)=>new Date(t).toLocaleTimeString('ar-EG',{hour:'numeric',minute:'2-digit',timeZone:'Africa/Cairo'});
+// The WhatsApp message to the customer: a full copy of the order, to check and keep.
+// Notes on an order typed in by staff may be for the team only, so they stay out.
+const whenOf=(o)=>o.when_ts?fullWhen(o.when_ts):o.time;
+function waText(o){
+  const n=o.status,head=n==='new'?`وصلنا طلبك *${o.code}*، ودي تفاصيله:`:n==='cancelled'?`طلبك *${o.code}* اتلغى. دي تفاصيله:`:n==='done'?`دي نسخة من طلبك *${o.code}*:`:`طلبك *${o.code}* اتأكد ✅`,own=!HAND[o.src];
+  return[`أهلاً ${o.name} 👋`,`معاك كبابجي أبو قورة. ${head}`,'',...o.items.map((i)=>`• ${i.q}× ${i.n} — ${egp(i.p*i.q)}${i.note&&own?`\n   ↳ «${i.note}»`:''}`),'',
+    `الأصناف: ${egp(o.sub)}`,...(o.mode==='pickup'?[]:[`التوصيل: ${o.fee_open?'هنأكدهولك':o.fee?egp(o.fee):'ببلاش'}`]),`💰 *الإجمالي${o.fee_open?' من غير التوصيل':''}: ${egp(o.total)}* كاش`,...(o.cash_with>o.total?[`💵 هتدفع بـ ${egp(o.cash_with)}، والباقي ${egp(o.cash_with-o.total)}`]:[]),'',
+    o.mode==='pickup'?'🏃 استلام من الفرع':`🛵 التوصيل لـ: ${[o.area,o.address].filter(Boolean).join('، ')}${o.landmark?`\n📌 ${o.landmark}`:''}`,...(o.time?[`🗓️ المعاد: ${whenOf(o)}`]:[]),
+    ...(own&&o.kitchen?[`📝 ملاحظتك للمطبخ: ${o.kitchen}`]:[]),...(own&&o.rider?[`📝 ملاحظتك للطيار: ${o.rider}`]:[]),...(n==='cancelled'||n==='done'?[]:['','راجع الطلب، ولو فيه حاجة عايز تعدّلها رد علينا هنا.'])].join('\n')}
 function card(o){
   const fin=o.status==='done'||o.status==='cancelled',late=o.status==='new'&&Date.now()+off-o.at>5*60000,nx=NEXT[o.status],pick=o.mode==='pickup',label=(s)=>pick&&s==='out'?'جاهز للاستلام':ST[s];
-  const wa=encodeURIComponent(`أهلاً ${o.name} 👋\nمعاك كبابجي أبو قورة، بخصوص طلبك ${o.code} بإجمالي ${egp(o.total)}.`);
+  const wa=encodeURIComponent(waText(o));
   return`<article class="o ${o.status==='new'?'new':''} ${late?'late':''} ${fin?'fin':''}">
   <div class="row"><b>${esc(o.code)}</b><span class="tag ${o.status}">${label(o.status)}</span>${o.test?'<span class="tag t">تجربة</span>':''}${HAND[o.src]?`<span class="tag">${HAND[o.src]}</span>`:''}<span class="sp"></span><span class="mute">${clock(o.at)} · ${ago(o.at)}</span></div>
   ${late?'<b class="down">⏰ متأخر، محدش أكّده لسه</b>':''}
   <div><b>${esc(o.name)}</b> <span class="mute">${o.past?`عميل راجع، طلب ${nf(o.past)} مرة قبل كده`:'أول طلب'}</span><br><a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a></div>
-  <div>${pick?'🏃 استلام من الفرع':`🛵 <b>${esc(o.area)}</b> · ${esc(o.address)}${o.landmark?`<br>📌 ${esc(o.landmark)}`:''}${o.lat!=null&&o.lng!=null?`<br><a target="_blank" rel="noopener" href="https://maps.google.com/?q=${+o.lat},${+o.lng}">افتح الخريطة</a>`:''}`}${o.time?`<br>🗓️ <b>متجدول: ${esc(o.time)}</b>`:''}</div>
+  <div>${pick?'🏃 استلام من الفرع':`🛵 <b>${esc(o.area)}</b> · ${esc(o.address)}${o.landmark?`<br>📌 ${esc(o.landmark)}`:''}${o.lat!=null&&o.lng!=null?`<br><a target="_blank" rel="noopener" href="https://maps.google.com/?q=${+o.lat},${+o.lng}">افتح الخريطة</a>`:''}`}${o.time?`<br>🗓️ <b>مؤجل: ${esc(whenOf(o))}</b>`:''}${o.fee_open?'<br><b class="down">❗ المنطقة دي مش في القايمة. حدد سعر التوصيل قبل ما تأكد.</b>':''}</div>
   <div class="items">${o.items.map((i)=>`<div><b>${nf(i.q)}×</b><span>${esc(i.n)}${i.note?`<small>${esc(i.note)}</small>`:''}</span><span>${nf(i.p*i.q)}</span></div>`).join('')}</div>
   ${o.kitchen?`<div>⚠️ للمطبخ: <b>${esc(o.kitchen)}</b></div>`:''}${o.rider?`<div>📝 للطيار: ${esc(o.rider)}</div>`:''}
-  ${o.log.length?`<div class="mute">${o.log.slice(-3).map((l)=>`${l.s==='added'?'اتسجل':label(l.s)} ${clock(l.at)} (${l.by==='owner'?'الإدارة':'الموظفين'})`).join(' ← ')}</div>`:''}
-  <div class="row"><span class="total">${egp(o.total)}</span><span class="mute">توصيل ${o.fee?egp(o.fee):'ببلاش'} · كاش</span></div>
+  ${o.log.length?`<div class="mute">${o.log.slice(-3).map((l)=>`${l.s==='added'?'اتسجل':l.s==='fee'?'اتحدد التوصيل':label(l.s)} ${clock(l.at)} (${l.by==='owner'?'الإدارة':'الموظفين'})`).join(' ← ')}</div>`:''}
+  <div class="row"><span class="total">${egp(o.total)}</span><span class="mute">${o.fee_open?'من غير التوصيل':`توصيل ${o.fee?egp(o.fee):'ببلاش'}`} · كاش</span></div>
   ${o.cash_with>o.total?`<div>💵 معاه ${egp(o.cash_with)}، جهّز باقي <b>${egp(o.cash_with-o.total)}</b></div>`:''}${o.odd?'<b class="down">الحساب مش مظبوط، راجعه قبل ما تأكد.</b>':''}
   ${o.reason?`<div class="mute">سبب الإلغاء: ${esc(o.reason)}</div>`:''}
-  <div class="acts">${nx?`<button class="main" data-n="${o.n}" data-s="${nx[0]}">${pick&&nx[0]==='out'?'🏪 جاهز للاستلام':nx[1]}</button>`:''}<a href="tel:${esc(o.phone)}">📞 كلّمه</a><a target="_blank" rel="noopener" href="https://wa.me/2${esc(o.phone)}?text=${wa}">واتساب</a><button class="ghost" data-print="${o.n}">اطبع</button>${fin?`<button class="ghost" data-n="${o.n}" data-s="confirmed">رجّعه مفتوح</button>`:`<button class="danger" data-cancel="${o.n}">إلغاء</button>`}</div></article>`}
+  <div class="acts">${o.fee_open&&!fin?`<button class="main" data-fee="${o.n}">🛵 حدد سعر التوصيل</button>`:nx?`<button class="main" data-n="${o.n}" data-s="${nx[0]}">${pick&&nx[0]==='out'?'🏪 جاهز للاستلام':nx[1]}</button>`:''}<a href="tel:${esc(o.phone)}">📞 كلّمه</a><a target="_blank" rel="noopener" href="https://wa.me/2${esc(o.phone)}?text=${wa}">واتساب</a><button class="ghost" data-print="${o.n}">اطبع</button>${fin?`<button class="ghost" data-n="${o.n}" data-s="confirmed">رجّعه مفتوح</button>`:`<button class="danger" data-cancel="${o.n}">إلغاء</button>`}</div></article>`}
 function draw(){
   const L=data.orders,q=$('#q').value.trim(),open=L.filter((o)=>!['done','cancelled'].includes(o.status)),fresh=open.filter((o)=>o.status==='new'),rest=open.filter((o)=>o.status!=='new'),fin=L.filter((o)=>['done','cancelled'].includes(o.status));
   const sec=(t,a)=>a.length?`<h2 style="margin-top:16px">${t} (${nf(a.length)})</h2><div class="list">${a.map(card).join('')}</div>`:'';
@@ -152,10 +162,14 @@ async function load(){
   catch(e){if(e===0)return;toast('مفيش اتصال، بحاول تاني…')}
   timer=setTimeout(load,10000)}
 let qt;$('#q').oninput=()=>{clearTimeout(qt);qt=setTimeout(load,300)};
-const move=async(n,status,reason)=>{const d=await api('order',{n,status,reason}).catch(()=>null);if(!d?.ok)toast('ما اتسجلش، جرّب تاني.');load()};
-let cn=0;$('#board').onclick=(e)=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.s){b.disabled=true;move(+s.n,s.s)}else if(s.cancel){cn=+s.cancel;$('#cancel').returnValue='';$('#cancel').showModal()}else if(s.print)ticket(data.orders.find((o)=>o.n==s.print))};
+const move=async(n,status,reason)=>{const d=await api('order',{n,status,reason}).catch(()=>null);if(!d?.ok)toast(d?.say||'ما اتسجلش، جرّب تاني.');load()};
+let fn=0;async function openFee(o){const d=await api('order-fee').catch(()=>null);if(!d?.ok)return toast('ما فتحش، جرّب تاني.');fn=o.n;$('#ferr').textContent='';$('#fnum').value='';$('#fown').hidden=role!=='owner';$('#fwhere').textContent=`${o.code}: ${o.area}، ${o.address}`;
+  $('#farea').innerHTML='<option value="">اختار</option>'+d.areas.map(([a,f])=>`<option value="${esc(a)}">${esc(a)} · ${egp(f)}</option>`).join('');$('#feed').showModal()}
+$('#fback').onclick=()=>$('#feed').close();
+$('#feed form').onsubmit=async(e)=>{e.preventDefault();const d=await api('order-fee',{n:fn,area:$('#farea').value,fee:digits($('#fnum').value).trim()}).catch(()=>null);if(!d?.ok){$('#ferr').textContent=d?.error||'ما اتسجلش، جرّب تاني.';return}$('#feed').close();toast(`التوصيل ${d.fee?egp(d.fee):'ببلاش'}، الإجمالي ${egp(d.total)}`);load()};
+let cn=0;$('#board').onclick=(e)=>{const b=e.target.closest('button');if(!b)return;const s=b.dataset;if(s.s){b.disabled=true;move(+s.n,s.s)}else if(s.fee)openFee(data.orders.find((o)=>o.n==s.fee));else if(s.cancel){cn=+s.cancel;$('#cancel').returnValue='';$('#cancel').showModal()}else if(s.print)ticket(data.orders.find((o)=>o.n==s.print))};
 $('#cancel').onclose=()=>{if($('#cancel').returnValue==='yes')move(cn,'cancelled',$('#why').value)};
-function ticket(o){$('#ticket').innerHTML=`<h2>أبو قورة · ${esc(o.code)}</h2><div>${new Date(o.at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'})}</div>${o.time?`<b>متجدول: ${esc(o.time)}</b>`:''}<hr>${o.items.map((i)=>`<div class="l"><b>${nf(i.q)}× ${esc(i.n)}</b><span>${nf(i.p*i.q)}</span></div>${i.note?`<div>« ${esc(i.note)} »</div>`:''}`).join('')}${o.kitchen?`<b>للمطبخ: ${esc(o.kitchen)}</b>`:''}<hr><div class="l"><span>توصيل</span><span>${nf(o.fee)}</span></div><div class="l"><b>الإجمالي (كاش)</b><b>${egp(o.total)}</b></div><hr><b>${esc(o.name)}</b> · ${esc(o.phone)}<br>${o.mode==='pickup'?'استلام من الفرع':`${esc(o.area)} · ${esc(o.address)} ${esc(o.landmark)}`}${o.rider?`<br>للطيار: ${esc(o.rider)}`:''}`;print()}
+function ticket(o){$('#ticket').innerHTML=`<h2>أبو قورة · ${esc(o.code)}</h2><div>${new Date(o.at).toLocaleString('ar-EG',{timeZone:'Africa/Cairo'})}</div>${o.time?`<b>مؤجل: ${esc(whenOf(o))}</b>`:''}<hr>${o.items.map((i)=>`<div class="l"><b>${nf(i.q)}× ${esc(i.n)}</b><span>${nf(i.p*i.q)}</span></div>${i.note?`<div>« ${esc(i.note)} »</div>`:''}`).join('')}${o.kitchen?`<b>للمطبخ: ${esc(o.kitchen)}</b>`:''}<hr><div class="l"><span>توصيل</span><span>${o.fee_open?'لسه هيتحدد':nf(o.fee)}</span></div><div class="l"><b>الإجمالي (كاش)</b><b>${egp(o.total)}</b></div><hr><b>${esc(o.name)}</b> · ${esc(o.phone)}<br>${o.mode==='pickup'?'استلام من الفرع':`${esc(o.area)} · ${esc(o.address)} ${esc(o.landmark)}`}${o.rider?`<br>للطيار: ${esc(o.rider)}`:''}`;print()}
 
 // ---------- sound ----------
 function beep(){if(!sound||!audio)return;[0,.22,.44].forEach((t,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.frequency.value=[880,1100,1320][i];g.gain.setValueAtTime(.0001,audio.currentTime+t);g.gain.exponentialRampToValueAtTime(.4,audio.currentTime+t+.02);g.gain.exponentialRampToValueAtTime(.0001,audio.currentTime+t+.2);o.connect(g).connect(audio.destination);o.start(audio.currentTime+t);o.stop(audio.currentTime+t+.21)})}

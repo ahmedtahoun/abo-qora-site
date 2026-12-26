@@ -8,12 +8,14 @@
 // Secrets (Cloudflare, never in git): OWNER_PASSWORD (everything), STAFF_PASSWORD (follow orders; add them and mark dishes sold out only when the owner allows each; optional),
 //          TELEGRAM_BOT_TOKEN + TELEGRAM_CHAT_ID (alerts, optional).
 import { DurableObject } from 'cloudflare:workers';
-import { BASE, mergeMenu } from './menu-data.js';
+import { BASE, mergeMenu, fullWhen } from './menu-data.js';
 import { edit, manualOrder, BY_HAND } from './menu-edit.js';
 
 const MIN = 60000, DAY = 86400000, LATE_MIN = 5, MAX_PHOTO = 600000, KEEP_EDITS = 30;
 export const STATUS = { new: 'جديد', confirmed: 'اتأكد', kitchen: 'بيتحضّر', out: 'خرج للتوصيل', done: 'اتسلم', cancelled: 'اتلغى' };
 const OPEN = "('new','confirmed','kitchen','out')";
+// When a booked order is for: day, date and time. Orders typed in by staff only have what they wrote.
+const whenOf = (o) => (o.when_ts ? fullWhen(o.when_ts) : o.time);
 const STEP = { visit: 1, item: 2, cart: 4, checkout: 8, order: 16, call: 32, whatsapp: 64 };
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...headers } });
 const str = (v, n) => String(v ?? '').replace(/[\u0000-\u0008\u000b-\u001f]/g, '').trim().slice(0, n);
@@ -127,7 +129,7 @@ export function cleanOrder(b) {
   if (!total || (!pickup && !str(b.address, 300))) return null;
   return {
     code: b.id, key: b.key, name, phone, mode: pickup ? 'pickup' : 'delivery', area: pickup ? '' : str(b.area, 60), address: pickup ? '' : str(b.address, 300), landmark: str(b.landmark, 200),
-    lat: geo(b.lat, 90), lng: geo(b.lng, 180), items, sub, fee, total, cash_with: num(b.cashWith), time: str(b.time, 80), when_ts: num(b.when, 4e12) || null,
+    lat: geo(b.lat, 90), lng: geo(b.lng, 180), items, sub, fee, total, cash_with: num(b.cashWith), time: str(b.time, 80), when_ts: num(b.when, 4e12) || null, fee_open: !pickup && b.feeOpen === true ? 1 : 0, // 1: the area isn't on the list, so staff set the delivery price
     kitchen: str(b.kitchen, 300), rider: str(b.rider, 300), lang: b.lang === 'en' ? 'en' : 'ar',
     // The browser did the sum; if it doesn't add up, staff are told to check it.
     odd: Math.abs(items.reduce((s, i) => s + i.p * i.q, 0) - sub) > 1 || Math.abs(sub + fee - total) > 1 ? 1 : 0,
@@ -168,7 +170,12 @@ async function admin(req, env, url, ctx) {
   if (!role) return json({ ok: false, error: 'login', setup: !env.OWNER_PASSWORD }, 401);
   const s = store(env), days = Math.min(400, Math.max(1, num(url.searchParams.get('days')) || 1));
   if (p === 'orders') return json({ ok: true, role, telegram: !!(env.TELEGRAM_BOT_TOKEN && env.TELEGRAM_CHAT_ID), ...(await s.board(str(url.searchParams.get('q'), 40), role)) });
-  if (p === 'order' && post) { const b = await body(req); return json(await s.move(num(b?.n, 1e9), str(b?.status, 12), str(b?.reason, 120), role)); }
+  if (p === 'order-fee') return json(post ? await s.setFee((await body(req)) || {}, role) : { ok: true, areas: await s.feeAreas() });
+  if (p === 'order' && post) {
+    const b = await body(req), n = num(b?.n, 1e9), { first, ...r } = await s.move(n, str(b?.status, 12), str(b?.reason, 120), role);
+    if (first) ctx.waitUntil(s.alertConfirmed(n, role));
+    return json(r);
+  }
   if ((p === 'catalog' || p === 'manual') && role !== 'owner' && !(await s.staffCanAdd())) return json({ ok: false, error: 'الإدارة قافلة تسجيل الطلبات للموظفين.' }, 403);
   if (p === 'catalog') return json(await s.catalog());
   if (p === 'manual' && post) {
@@ -215,6 +222,7 @@ export class Panel extends DurableObject {
       CREATE TABLE IF NOT EXISTS edits (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, what TEXT, before TEXT);
       CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, at INTEGER, data BLOB);
     `);
+    if (!this.one("SELECT 1 AS x FROM sqlite_master WHERE name='orders' AND sql LIKE '%fee_open%'")) this.sql.exec('ALTER TABLE orders ADD COLUMN fee_open INTEGER DEFAULT 0');
   }
   all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
   one(q, ...a) { return this.all(q, ...a)[0]; }
@@ -242,9 +250,9 @@ export class Panel extends DurableObject {
     if (had) return { n: had.n, isNew: false };
     const now = Date.now(), day = cairoDay(now), v = this.one('SELECT src FROM visits WHERE day=? AND vid=?', day, o.vid);
     if (v && !o.test) this.sql.exec('UPDATE visits SET steps=steps|? WHERE day=? AND vid=?', STEP.order, day, o.vid);
-    const n = this.one(`INSERT INTO orders(key,code,at,day,name,phone,mode,area,address,landmark,lat,lng,items,sub,fee,total,cash_with,time,when_ts,kitchen,rider,lang,src,odd,test)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING n`,
-      o.key, o.code, now, day, o.name, o.phone, o.mode, o.area, o.address, o.landmark, o.lat, o.lng, JSON.stringify(o.items), o.sub, o.fee, o.total, o.cash_with, o.time, o.when_ts, o.kitchen, o.rider, o.lang, v?.src || 'direct', o.odd, o.test).n;
+    const n = this.one(`INSERT INTO orders(key,code,at,day,name,phone,mode,area,address,landmark,lat,lng,items,sub,fee,total,cash_with,time,when_ts,kitchen,rider,lang,src,odd,test,fee_open)
+      VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING n`,
+      o.key, o.code, now, day, o.name, o.phone, o.mode, o.area, o.address, o.landmark, o.lat, o.lng, JSON.stringify(o.items), o.sub, o.fee, o.total, o.cash_with, o.time, o.when_ts, o.kitchen, o.rider, o.lang, v?.src || 'direct', o.odd, o.test, o.fee_open || 0).n;
     const at = await this.ctx.storage.getAlarm();
     if (!at) await this.ctx.storage.setAlarm(now + LATE_MIN * MIN);
     return { n, isNew: true };
@@ -263,7 +271,7 @@ export class Panel extends DurableObject {
     if (isNew) this.sql.exec("UPDATE orders SET status='confirmed', src=?, log=? WHERE n=?", r.src, JSON.stringify([{ s: 'added', at: Date.now(), by }]), n);
     return { ok: true, code, n, isNew };
   }
-  statusOf(key) { const r = this.one('SELECT status, reason FROM orders WHERE key=?', key); return r ? { ok: true, status: r.status, reason: r.reason || '' } : null; }
+  statusOf(key) { const r = this.one('SELECT status, reason, fee, total, fee_open FROM orders WHERE key=?', key); return r ? { ok: true, status: r.status, reason: r.reason || '', fee: r.fee, total: r.total, feeOpen: !!r.fee_open } : null; }
   out(r) {
     const past = this.one("SELECT COUNT(*) AS c FROM orders WHERE phone=? AND n<? AND test=0 AND status!='cancelled'", r.phone, r.n).c;
     const o = { ...r };
@@ -283,13 +291,35 @@ export class Panel extends DurableObject {
   }
   move(n, status, reason, by) {
     if (!(status in STATUS)) return { ok: false, error: 'status' };
-    const o = this.one('SELECT status, log FROM orders WHERE n=?', n);
+    const o = this.one('SELECT status, log, fee_open FROM orders WHERE n=?', n);
     if (!o) return { ok: false, error: 'not found' };
+    if (o.fee_open && status !== 'new' && status !== 'cancelled') return { ok: false, error: 'fee', say: 'حدد سعر التوصيل الأول.' };
+    let first = false; // confirmed for the first time: worth an alert. Reopening an order isn't.
     if (o.status !== status) {
-      const log = JSON.parse(o.log).concat({ s: status, at: Date.now(), by }).slice(-30);
+      const before = JSON.parse(o.log), log = before.concat({ s: status, at: Date.now(), by }).slice(-30);
+      first = status === 'confirmed' && (o.status === 'new' || o.status === 'cancelled') && !before.some((l) => l.s === 'confirmed' || l.s === 'added');
       this.sql.exec('UPDATE orders SET status=?, log=?, reason=? WHERE n=?', status, JSON.stringify(log), status === 'cancelled' ? reason : null, n);
     }
-    return { ok: true };
+    return { ok: true, first };
+  }
+
+  // Delivery price for an area that isn't on the list. Staff pick the nearest area we have, at its price; only the owner can type a price.
+  feeAreas() { return Object.entries(mergeMenu(BASE, this.get('menu', {})).areas).map(([name, a]) => [name, a.fee]).sort((a, b) => a[1] - b[1]); }
+  setFee(b, by) {
+    const o = this.one('SELECT n, sub, log, status, fee_open FROM orders WHERE n=?', num(b.n, 1e9));
+    if (!o || !o.fee_open || o.status === 'cancelled') return { ok: false, error: 'سعر التوصيل متحدد خلاص.' };
+    let fee;
+    if (b.fee !== undefined && b.fee !== '') {
+      if (by !== 'owner') return { ok: false, error: 'كتابة السعر للإدارة بس. اختار أقرب منطقة.' };
+      fee = Number(b.fee);
+      if (!Number.isInteger(fee) || fee < 0 || fee > 2000) return { ok: false, error: 'اكتب سعر توصيل صحيح.' };
+    } else {
+      const a = this.feeAreas().find(([name]) => name === b.area), set = { ...BASE.settings, ...this.get('menu', {}).settings };
+      if (!a) return { ok: false, error: 'اختار أقرب منطقة.' };
+      fee = set.freeDelivery > 0 && o.sub >= set.freeDelivery && a[1] <= set.freeDeliveryMaxFee ? 0 : a[1];
+    }
+    this.sql.exec('UPDATE orders SET fee=?, total=?, fee_open=0, log=? WHERE n=?', fee, o.sub + fee, JSON.stringify(JSON.parse(o.log).concat({ s: 'fee', at: Date.now(), by }).slice(-30)), o.n);
+    return { ok: true, fee, total: o.sub + fee };
   }
 
   // ---------- open / closed, busy, sold out ----------
@@ -407,20 +437,25 @@ export class Panel extends DurableObject {
     const r = this.one('SELECT * FROM orders WHERE n=?', n);
     if (!r) return;
     const o = this.out(r), hand = BY_HAND[r.src]; // hand: typed in by staff
-    await this.tell([`${o.test ? '🧪 تجربة · ' : ''}${hand ? `✍️ طلب ${hand} اتسجل` : '🔥 طلب جديد'} ${o.code} · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}${o.past ? ` (طلب ${o.past} مرة قبل كده)` : ' (أول طلب)'}`,
-      o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}${o.landmark ? `\n📌 ${o.landmark}` : ''}`, o.time ? `🗓️ متجدول: ${o.time}` : '⚡ فوري', '',
-      ...o.items.map((i) => `• ${i.q}× ${i.n}${i.note ? ` («${i.note}»)` : ''}`), '', `التوصيل: ${o.fee ? egp(o.fee) : 'ببلاش'} · الإجمالي: ${egp(o.total)} كاش`,
+    await this.tell([`${o.test ? '🧪 تجربة · ' : ''}${hand ? `✍️ طلب ${hand} اتسجل` : o.time ? '🗓️ طلب مؤجل جديد' : '🔥 طلب جديد'} ${o.code} · ${egp(o.total)}${o.fee_open ? ' من غير التوصيل' : ''}`, `👤 ${o.name} · ${o.phone}${o.past ? ` (طلب ${o.past} مرة قبل كده)` : ' (أول طلب)'}`,
+      o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}${o.landmark ? `\n📌 ${o.landmark}` : ''}`, ...(o.fee_open ? ['❗ المنطقة دي مش في القايمة. حدد سعر التوصيل من اللوحة قبل ما تأكد.'] : []), o.time ? `🗓️ المعاد: ${whenOf(o)}` : '⚡ فوري', '',
+      ...o.items.map((i) => `• ${i.q}× ${i.n}${i.note ? ` («${i.note}»)` : ''}`), '', `التوصيل: ${o.fee_open ? 'لسه هيتحدد' : o.fee ? egp(o.fee) : 'ببلاش'} · الإجمالي${o.fee_open ? ' من غير التوصيل' : ''}: ${egp(o.total)} كاش`,
       ...(o.cash_with > o.total ? [`💵 معاه ${egp(o.cash_with)}، جهّز باقي ${egp(o.cash_with - o.total)}`] : []), ...(o.kitchen ? [`⚠️ للمطبخ: ${o.kitchen}`] : []), ...(o.rider ? [`📝 للطيار: ${o.rider}`] : []),
       // Sent in the few seconds before the customer's page heard about it, or from a page opened long ago.
       ...(hand || this.shop().open ? [] : ['🔴 الطلب ده اتبعت والموقع واقف. كلّم العميل.']),
       ...(o.odd ? ['⚠️ الحساب مش مظبوط، راجعه قبل ما تأكد.'] : []), ...(hand ? [] : ['', 'لو رسالة الواتساب ما وصلتش، كلّم العميل على رقمه.'])].join('\n'), !!hand);
   }
+  async alertConfirmed(n, by) {
+    const o = this.one('SELECT code, name, phone, mode, area, address, time, when_ts, total, test FROM orders WHERE n=?', n);
+    if (o) await this.tell([`${o.test ? '🧪 تجربة · ' : ''}✅ الطلب ${o.code} اتأكد · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}`, o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}`,
+      o.time ? `🗓️ طلب مؤجل، المعاد: ${whenOf(o)}` : '⚡ فوري', `أكّده: ${by === 'owner' ? 'الإدارة' : 'الموظفين'}`].join('\n'));
+  }
   // Five minutes after an order: if nobody has touched it, say so once.
   async alarm() {
     const now = Date.now(), wait = LATE_MIN * MIN;
-    for (const r of this.all("SELECT n, code, name, phone, total FROM orders WHERE status='new' AND late=0 AND test=0 AND at<=?", now - wait + 1000)) {
+    for (const r of this.all("SELECT n, code, name, phone, total, time, when_ts FROM orders WHERE status='new' AND late=0 AND test=0 AND at<=?", now - wait + 1000)) {
       this.sql.exec('UPDATE orders SET late=1 WHERE n=?', r.n);
-      await this.tell(`⏰ الطلب ${r.code} بقاله أكتر من ${LATE_MIN} دقايق ومحدش أكّده.\n👤 ${r.name} · ${r.phone} · ${egp(r.total)}`);
+      await this.tell(`⏰ الطلب ${r.code} بقاله أكتر من ${LATE_MIN} دقايق ومحدش أكّده.\n👤 ${r.name} · ${r.phone} · ${egp(r.total)}${r.time ? `\n🗓️ المعاد: ${whenOf(r)}` : ''}`);
     }
     const next = this.one("SELECT MIN(at) AS at FROM orders WHERE status='new' AND late=0 AND test=0");
     if (next?.at) await this.ctx.storage.setAlarm(Math.max(now + 1000, next.at + wait));

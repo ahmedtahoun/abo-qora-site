@@ -70,14 +70,13 @@ const ITEMS0=[
  it({id:'m_dyn',cat:'meals',ar:'وجبة الديناميت',en:'Dynamite Meal',d:{ar:'ربع فرخة + تمن كفتة + رز + خضار',en:'Quarter chicken, ⅛ kofta, rice & veg'},img:IMG.kofta,p:240,tags:['hot']}),
  it({id:'m_single',cat:'meals',ar:'وجبة السنجل',en:'Single Meal',d:{ar:'ربع فرخة + تمن كفتة + رز',en:'Quarter chicken, ⅛ kofta & rice'},img:IMG.kofta,p:225}),
  it({id:'m_kebab',cat:'meals',ar:'وجبة الكباب',en:'Kebab Meal',d:{ar:'تمن كباب + تمن كفتة + تمن شيش + رز',en:'⅛ kebab, ⅛ kofta, ⅛ shish & rice'},em:'🍢',p:360,tags:['premium']}),
- it({id:'tablia',cat:'meals',ar:'طبلية أبو قورة',en:'Abo Qora Tablia',d:{ar:'رز معمر باللحمة + 8 رقاق + طاجن بطاطس باللحمة + فتة كوارع + عكاوي بصل + نص فرخة + بطة روستو + 6 ملوخية + 6 شوربة',en:'Meat ma\'ammar rice, 8 roqaq, potato & meat tagine, trotter fatta, oxtail, half chicken, roast duck, 6 molokhia & 6 soups'},img:IMG.tagine,p:2875,f:6,tags:['sig']}),
  it({id:'shawayaaq',cat:'meals',ar:'شواية أبو قورة',en:'Abo Qora Grill Board',d:{ar:'كباب + كفتة + سجق + طرب + شيش + استيك + صدور + حواوشي',en:'Kebab, kofta, sujuk, tarb, shish, steak, breast & hawawshi'},em:'🔥',p:865,f:3,dine:1}),
  // sandwiches
  ...[['s_kd','كفتة ضاني','Lamb Kofta',115],['s_kk','كفتة كندوز','Veal Kofta',105],['s_hd','حواوشي ضاني','Lamb Hawawshi',115],['s_hk','حواوشي كندوز','Veal Hawawshi',105],['s_kb','كباب','Kebab',175],['s_tr','طرب','Tarb',120],['s_sh','شيش','Shish',95],['s_sj','سجق','Sujuk',105]]
    .map(([id,ar,en,p])=>it({id,cat:'sand',ar:'ساندويتش '+ar,en:en+' Sandwich',em:id.startsWith('s_h')?'🫓':'🥙',p,f:.7,tags:id==='s_hd'?['pop']:[]})),
  // tagines
  ...[['t1','طاجن عكاوي بالبصل','Oxtail & Onion Tagine',405,IMG.okkawi,['sig']],['t2','طاجن عكاوي ورق عنب','Oxtail & Vine Leaves Tagine',425,IMG.okkawi],['t3','طاجن ورق عنب بالكوارع','Vine Leaves & Trotters Tagine',425,IMG.tagine2],['t4','طاجن ملوخية بالكوارع','Molokhia & Trotters Tagine',425],
-    ['t5','طاجن لحمة محمرة','Braised Beef Tagine',325,null,['pop']],['t6','طاجن كرنب باللحمة','Cabbage & Beef Tagine',370],['t7','طاجن لسان عصفور باللحمة','Orzo & Beef Tagine',340],['t8','خضار مشكل باللحمة','Mixed Veg & Beef',330],['t9','لحمة بالبصل','Beef with Onions',315],['t10','لحمة بالبطاطس','Beef with Potatoes',315],
+    ['t5','طاجن لحمة محمرة','Braised Beef Tagine',325,null,['pop']],['t6','طاجن كرنب باللحمة','Cabbage & Beef Tagine',370],['t15','طاجن ورق عنب باللحمة','Vine Leaves & Beef Tagine',380],['t7','طاجن لسان عصفور باللحمة','Orzo & Beef Tagine',340],['t8','خضار مشكل باللحمة','Mixed Veg & Beef',330],['t9','لحمة بالبصل','Beef with Onions',315],['t10','لحمة بالبطاطس','Beef with Potatoes',315],
     ['t11','بامية باللحمة','Okra & Beef',340,null,['pop']],['t12','طاجن سجق','Sujuk Tagine',325],['t13','طاجن ملوخية باللحمة','Molokhia & Beef Tagine',315],['t14','طاجن مسقعة باللحمة المفرومة','Moussaka Tagine',265]]
    .map(([id,ar,en,p,img,tags])=>it({id,cat:'tagine',ar,en,p,img,em:'🥘',f:1.5,tags:tags||[]})),
  // fatta & skillets
@@ -102,7 +101,7 @@ const ITEMS0=[
  it({id:'samx',cat:'sharqi',ar:'سمبوسك ميكس',en:'Mixed Sambousek',d:{ar:'6 قطع',en:'6 pieces'},em:'🥟',p:110,f:.5}),
  it({id:'fries',cat:'sharqi',ar:'باكت بطاطس محمرة',en:'Fries',em:'🍟',p:55,f:.3}),
  // soups
- ...[['so1','شوربة لسان عصفور','Orzo Soup',40],['so2','شوربة عدس','Lentil Soup',45],['so3','شوربة كوارع مخلية','Boneless Trotters Soup',165],['so4','شوربة حمام','Pigeon Soup',185],['so5','شوربة كريمة بالفراخ','Cream of Chicken',105]]
+ ...[['so1','شوربة لسان عصفور','Orzo Soup',40],['so2','شوربة عدس','Lentil Soup',45],['so3','شوربة كوارع مخلية','Boneless Trotters Soup',165],['so5','شوربة كريمة بالفراخ','Cream of Chicken',105]]
    .map(([id,ar,en,p])=>it({id,cat:'soup',ar,en,em:'🥣',p,f:.3})),
  // rice
  it({id:'r1',cat:'rice',ar:'رز معمر سادة',en:'Plain Ma\'ammar Rice',img:IMG.roqaq,p:150,f:1}),
@@ -163,6 +162,27 @@ const dayStart=(ts,k=0)=>{const d=new Date(ts);return new Date(d.getFullYear(),d
 /* shift that contains `ts` (yesterday's late shift counts) */
 function shiftAt(ts,hours){for(const k of[0,-1]){const s=shiftOf(dayStart(ts,k),hours);if(s&&ts>=s[0]&&ts<s[1])return s}return null}
 function nextOpenAfter(ts,hours){for(let k=0;k<8;k++){const s=shiftOf(dayStart(ts,k),hours);if(s&&s[0]>ts)return s[0]}return null}
+/* a booked time in full, always Cairo time: "الأحد 27 ديسمبر 2026، الساعة 8:30 م" */
+function fullWhen(ts,en){
+  const p=Object.fromEntries(new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Cairo',year:'numeric',month:'numeric',day:'numeric',hour:'numeric',minute:'2-digit',hourCycle:'h23'}).formatToParts(ts).map(x=>[x.type,x.value]));
+  const D=en?['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']:['الأحد','الاتنين','التلات','الأربع','الخميس','الجمعة','السبت'],M=en?['January','February','March','April','May','June','July','August','September','October','November','December']:['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  const h=+p.hour,w=new Date(Date.UTC(+p.year,p.month-1,+p.day)).getUTCDay(),date=`${D[w]} ${+p.day} ${M[p.month-1]} ${p.year}`,t=`${h%12||12}:${p.minute} `;
+  return en?`${date}, ${t}${h<12?'AM':'PM'}${h<5?' (after midnight)':''}`:`${date}، الساعة ${t}${h<12?'ص':'م'}${h<5?' (بعد نص الليل)':''}`}
+/* the areas a customer may mean by what they typed. sure: one clear answer; list: suggestions, best first */
+function findAreas(text,areas){
+  const norm=s=>String(s||'').toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/ؤ/g,'و').replace(/ئ/g,'ي').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+  const skip=new Set(['كمبوند','كومبوند','كومباوند','كمباوند','الكمبوند','منطقه','مدينه','compound','area','city','el','al','the']);
+  const words=s=>s.split(' ').filter(w=>w&&!skip.has(w)).map(w=>w.length>4&&w.startsWith('ال')?w.slice(2):w);
+  const near=(a,b)=>{if(a.length<4||b.length<4||Math.abs(a.length-b.length)>1)return false;let i=0,j=0,d=0;while(i<a.length&&j<b.length){if(a[i]===b[j]){i++;j++}else{if(++d>1)return false;if(a.length>=b.length)i++;if(b.length>=a.length)j++}}return d+(a.length-i)+(b.length-j)<=1};
+  const q=norm(text),A=Object.entries(areas).map(([k,v])=>({k,n:norm(k+' '+(v.en||'')),ar:norm(k),en:norm(v.en)}));
+  if(!q)return{sure:null,list:[]};
+  const same=A.filter(a=>a.ar===q||a.en===q);if(same.length===1)return{sure:same[0].k,list:[same[0].k]};
+  const qw=words(q),hit=A.filter(a=>a.n.includes(q)||(qw.length&&qw.every(w=>w.length>=2||/\d/.test(w)?words(a.n).some(x=>x.startsWith(w)):false)));
+  if(hit.length){const j=x=>words(x).join(' '),full=hit.filter(a=>qw.length&&(j(a.ar)===qw.join(' ')||j(a.en)===qw.join(' '))),one=full.length===1?full[0]:hit.length===1&&qw.join('').length>=3?hit[0]:null;
+    return{sure:one?one.k:null,list:[...new Set([...full,...hit])].map(a=>a.k)}}
+  /* a typing slip, or extra words around the name: suggest, never decide */
+  const score=a=>{const w=words(a.n);return qw.reduce((t,x)=>t+(!/\p{L}{3}/u.test(x)?0:w.includes(x)?3:w.some(y=>near(x,y)||(x.length>=4&&y.startsWith(x)))?1:0),0)};
+  return{sure:null,list:A.map(a=>[score(a),a.k]).filter(x=>x[0]).sort((x,y)=>y[0]-x[0]).map(x=>x[1])}}
 /* bookable delivery times: [{day:dayStartMs, slots:[ms…]}] for today + preDays */
 function bookableSlots(now,C,leadMin){
   const out=[],step=(C.slotMin||30)*60000,earliest=now+leadMin*60000;
@@ -257,19 +277,19 @@ function waOrderSummary(o,u,BY){
     return`• ${l.qty}× ${it.ar}${v?' ('+v.ar+')':''}${st?' – '+st.ar:''}${adds.length?' + '+adds.join(' + '):''}${l.o?.offer?' 🏷️عرض':''}${l.o?.note?`\n   ↳ «${l.o.note}»`:''}${l.price!=null?` — ${waMoney(l.price*l.qty)}`:''}`};
   const a=o.addr,pay={card:'💳 كارت (مدفوع أونلاين)',wallet:'📱 محفظة (مدفوع أونلاين)',cash:'💵 كاش عند الاستلام'}[o.pay];
   return[`🔥 *طلب جديد ${o.id}*`,`👤 ${u.name} — ${u.phone}`,
-    o.mode==='pickup'?'🏃 استلام من الفرع':`🛵 توصيل: ${a.area} — ${a.street}، عمارة ${a.building}${a.floor?'، دور '+a.floor:''}${a.apt?'، شقة '+a.apt:''}${a.landmark?`\n📌 ${a.landmark}`:''}${a.lat?`\n🗺️ https://maps.google.com/?q=${a.lat},${a.lng}`:''}`,
-    o.time?`🗓️ متجدول: ${o.time}`:'⚡ فوري',
+    o.mode==='pickup'?'🏃 استلام من الفرع':`🛵 توصيل: ${a.area}${o.feeOpen?' (منطقة مش في القايمة)':''} — ${a.street}، عمارة ${a.building}${a.floor?'، دور '+a.floor:''}${a.apt?'، شقة '+a.apt:''}${a.landmark?`\n📌 ${a.landmark}`:''}${a.lat?`\n🗺️ https://maps.google.com/?q=${a.lat},${a.lng}`:''}`,
+    o.time?`🗓️ *طلب مؤجل:* ${o.when?fullWhen(o.when):o.time}`:'⚡ فوري',
     '━━━━━━━━━━',...o.lines.map(line),'━━━━━━━━━━',
-    `الحساب: ${waMoney(o.sub)}`,`التوصيل: ${o.fee?waMoney(o.fee):'ببلاش'}`,
+    `الحساب: ${waMoney(o.sub)}`,`التوصيل: ${o.feeOpen?'لسه هيتحدد':o.fee?waMoney(o.fee):'ببلاش'}`,
     ...(o.disc?[`خصم الكود: −${waMoney(o.disc)}`]:[]),...(o.pgVal?[`خصم الحمام: −${waMoney(o.pgVal)}`]:[]),
-    `💰 *الإجمالي: ${waMoney(o.total)}*`,pay,...(o.cashWith>o.total?[`💵 هيدفع بـ ${waMoney(o.cashWith)} — جهّز باقي ${waMoney(o.cashWith-o.total)}`]:[]),
+    `💰 *الإجمالي${o.feeOpen?' من غير التوصيل':''}: ${waMoney(o.total)}*`,pay,...(o.cashWith>o.total?[`💵 هيدفع بـ ${waMoney(o.cashWith)} — جهّز باقي ${waMoney(o.cashWith-o.total)}`]:[]),
     ...(o.kitchenNote?[`⚠️ للمطبخ: ${o.kitchenNote}`]:[]),...(o.riderNote?[`📝 للطيار: ${o.riderNote}`]:[])].join('\n')}
 /* the same order as data, for the restaurant's dashboard (deploy/site/panel.js) */
 function orderCopy(o,u,BY,lang){
   const a=o.addr,item=l=>{const it=BY[l.id],v=it?.v&&(it.v.find(x=>x.k===l.o?.v)||it.v[0]),st=it?.style&&l.o?.s?it.style.find(x=>x.k===l.o.s):null,adds=(l.o?.add||[]).map(x=>ADD[x]?.ar).filter(Boolean);
     return{id:l.id,n:it?it.ar+(v?` (${v.ar})`:'')+(st?` – ${st.ar}`:'')+(adds.length?' + '+adds.join(' + '):''):'صنف',q:l.qty,p:Math.round(l.price||0),note:l.o?.note||''}};
   return{id:o.id,key:o.key,name:u.name,phone:u.phone,mode:o.mode,area:a?.area||'',address:a?`${a.street}، عمارة ${a.building}${a.floor?'، دور '+a.floor:''}${a.apt?'، شقة '+a.apt:''}`:'',landmark:a?.landmark||'',lat:a?.lat??null,lng:a?.lng??null,
-    items:o.lines.map(item),sub:o.sub,fee:o.fee,total:o.total,cashWith:o.cashWith||0,time:o.time||'',when:o.when||0,kitchen:o.kitchenNote||'',rider:o.riderNote||'',lang}}
+    items:o.lines.map(item),sub:o.sub,fee:o.fee,feeOpen:!!o.feeOpen,total:o.total,cashWith:o.cashWith||0,time:o.time||'',when:o.when||0,kitchen:o.kitchenNote||'',rider:o.riderNote||'',lang}}
 /* short confirmation for the customer, in their language */
 function waCustomerConfirm(o,u,BY,lang){
   const ar=lang!=='en',items=o.lines.map(l=>`• ${l.qty}× ${BY[l.id]?(ar?BY[l.id].ar:BY[l.id].en):''}`).join('\n');
