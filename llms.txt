@@ -16,7 +16,7 @@
 - [الطواجن والفتة](https://aboqoura.com/tagines)
 - [مناطق التوصيل](https://aboqoura.com/delivery)
 
-## Delivery areas (109)
+## Delivery areas (111)
 
 Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farther areas).
 
@@ -28,76 +28,77 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - El Senaat (الصناعات): EGP 20, about 40 min
 - Rose Bed (روز بيد): EGP 20, about 40 min
 - El Saudia - Raya City (السعودية - راية سيتي): EGP 20, about 40 min
-- El Atebaa (الأطباء): EGP 25, about 40 min
-- El Madina El Monawara (المدينة المنورة): EGP 25, about 40 min
 - Beit El Masreya (بيت المصرية): EGP 25, about 40 min
 - Roya City Maadi (رؤية سيتي المعادي): EGP 25, about 40 min
 - Gannet Green (جنة جرين): EGP 25, about 40 min
-- Viola (فيولا): EGP 25, about 40 min
+- El Atebaa (الأطباء): EGP 30, about 40 min
+- El Madina El Monawara (المدينة المنورة): EGP 30, about 40 min
+- Viola (فيولا): EGP 30, about 40 min
 - Royal Valley (رويال فالي): EGP 30, about 40 min
-- Cordoba (قرطبة): EGP 30, about 40 min
 - El Lotus (اللوتس): EGP 30, about 40 min
-- Utopia (يوتوبيا): EGP 30, about 40 min
 - Green Park (جرين بارك): EGP 30, about 40 min
 - View Garden (فيو جاردن): EGP 30, about 40 min
 - Rawdet El Salmeya (روضة السلمية): EGP 30, about 40 min
-- El Seyaheya B (السياحية ب): EGP 35, about 55 min
-- El Rayat (الرايات): EGP 35, about 55 min
-- Elico City (اليكو سيتي): EGP 35, about 55 min
-- Ghada City (غادة سيتي): EGP 35, about 55 min
+- Cordoba (قرطبة): EGP 35, about 40 min
+- Utopia (يوتوبيا): EGP 35, about 40 min
 - Bedaya 1 (بداية 1): EGP 35, about 55 min
-- Beta Gardens (بيتا جاردنز): EGP 35, about 55 min
 - Beta Greens (بيتا جرينز): EGP 35, about 55 min
 - El Seyaheya A (السياحية أ): EGP 35, about 55 min
 - El Rabwa / El Abeer (الربوة / العبير): EGP 35, about 55 min
-- El Golf (الجولف): EGP 35, about 55 min
 - Green Gardens (جرين جاردنز): EGP 35, about 55 min
 - Zaher (زاهر): EGP 35, about 55 min
-- Town View (تاون فيو): EGP 35, about 55 min
 - Palm View (بالم فيو): EGP 35, about 55 min
-- Wahet El Rehan (واحة الريحان): EGP 35, about 55 min
-- Kenz Compound (كنز كمبوند): EGP 35, about 55 min
 - Arbiano (أربيانو): EGP 35, about 55 min
 - El Mostathmereen (المستثمرين): EGP 35, about 55 min
-- Ebny Beitak 4 (ابني بيتك 4): EGP 35, about 55 min
-- El Espany (الإسباني): EGP 35, about 55 min
 - Compex (كومبكس): EGP 35, about 55 min
-- El Sokkar (السكر): EGP 35, about 55 min
-- Green Town (جرين تاون): EGP 35, about 55 min
 - Prime Avenue (برايم أفينيو): EGP 35, about 55 min
+- El Seyaheya B (السياحية ب): EGP 40, about 55 min
+- El Rayat (الرايات): EGP 40, about 55 min
+- Elico City (اليكو سيتي): EGP 40, about 55 min
+- Ghada City (غادة سيتي): EGP 40, about 55 min
+- Beta Gardens (بيتا جاردنز): EGP 40, about 55 min
+- El Golf (الجولف): EGP 40, about 55 min
+- Town View (تاون فيو): EGP 40, about 55 min
+- Wahet El Rehan (واحة الريحان): EGP 40, about 55 min
+- Kenz Compound (كنز كمبوند): EGP 40, about 55 min
+- Ebny Beitak 4 (ابني بيتك 4): EGP 40, about 55 min
+- El Espany (الإسباني): EGP 40, about 55 min
+- El Sokkar (السكر): EGP 40, about 55 min
+- Green Town (جرين تاون): EGP 40, about 55 min
 - Park Ville (بارك فيل): EGP 40, about 55 min
 - El Togareyeen (التجاريين): EGP 40, about 55 min
 - Dahshur (دهشور): EGP 40, about 55 min
 - Campia (كامبيا): EGP 40, about 55 min
 - El Mokhabarat (المخابرات): EGP 40, about 55 min
-- Emarat El Nasr (عماير النصر): EGP 40, about 55 min
 - El Mostathmer El Sagheer (المستثمر الصغير): EGP 40, about 55 min
 - Shaltout (شلتوت): EGP 40, about 55 min
 - Petroleum Roundabout (صينية البترول): EGP 40, about 55 min
 - Emarat El Farouk (عماير الفاروق): EGP 40, about 55 min
+- Emarat El Nasr (عماير النصر): EGP 45, about 55 min
 - Emarat 247 (عماير 247): EGP 45, about 55 min
 - Emarat 266 (عماير 266): EGP 45, about 55 min
 - 47 Buildings (47 عمارة): EGP 45, about 55 min
-- Azzola (أزولا): EGP 45, about 55 min
 - Sanabel City (سنابل سيتي): EGP 45, about 55 min
 - El Gehaz (الجهاز): EGP 45, about 55 min
-- Atlas (أطلس): EGP 45, about 55 min
-- Rock Eden (روك إيدن): EGP 45, about 55 min
 - El Beit El Reyadi (البيت الرياضي): EGP 45, about 55 min
 - Mulhaq 47 (ملحق 47): EGP 45, about 55 min
 - 24 Buildings (24 عمارة): EGP 45, about 55 min
 - Light City (لايت سيتي): EGP 45, about 55 min
 - West Town (ويست تاون): EGP 45, about 55 min
+- Rock Eden (روك إيدن): EGP 50, about 55 min
 - El Batal (البطل): EGP 50, about 55 min
 - Emarat El Shams (عماير الشمس): EGP 50, about 55 min
 - Ebny Beitak 1 (ابني بيتك 1): EGP 50, about 55 min
 - Fourth District (قسم رابع): EGP 50, about 55 min
 - East Park (إيست بارك): EGP 50, about 55 min
-- Dar Misr (دار مصر): EGP 55, about 55 min
-- Ashgar City (أشجار سيتي): EGP 55, about 55 min
-- Evergreen (ايفير جرين): EGP 55, about 55 min
-- Kuwaiti Village (القرية الكويتية): EGP 55, about 55 min
+- Fayoum Toll Gate (كارتة الفيوم): EGP 50, about 55 min
 - Abilit Company (شركة أبليت): EGP 55, about 55 min
+- Azzola (أزولا): EGP 60, about 55 min
+- Atlas (أطلس): EGP 60, about 55 min
+- Dar Misr (دار مصر): EGP 60, about 55 min
+- Ashgar City (أشجار سيتي): EGP 60, about 55 min
+- Evergreen (ايفير جرين): EGP 60, about 55 min
+- Kuwaiti Village (القرية الكويتية): EGP 60, about 55 min
 - New El Ferdous (الفردوس الجديدة): EGP 60, about 55 min
 - Sakan Misr (سكن مصر): EGP 60, about 55 min
 - Kalma (كالما): EGP 60, about 55 min
@@ -108,7 +109,8 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Ebny Beitak 5 (ابني بيتك 5): EGP 60, about 55 min
 - Obert Greens (أوبرت جرينز): EGP 60, about 55 min
 - Mosalsal 3 (مسلسل 3): EGP 60, about 55 min
-- Bedaya 2 (بداية 2): EGP 65, about 70 min
+- El Khamsa (الخامسة): EGP 60, about 55 min
+- Bedaya 2 (بداية 2): EGP 70, about 70 min
 - Lake Front (ليك فرونت): EGP 70, about 70 min
 - Sun Capital (صن كابيتال): EGP 70, about 70 min
 - Haram City (هرم سيتي): EGP 70, about 70 min

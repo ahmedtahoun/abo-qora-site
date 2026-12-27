@@ -10,14 +10,15 @@
   // llms.txt and sitemap.xml go through the worker, which rebuilds them once the owner has edited the menu.
   "assets": { "directory": ".", "binding": "ASSETS", "html_handling": "none", "run_worker_first": ["/llms.txt", "/sitemap.xml"] },
   "workers_dev": true,
-  // Orders, visits and shop controls (panel.js): one Durable Object with its own SQLite database, on the free plan.
-  "durable_objects": { "bindings": [{ "name": "PANEL", "class_name": "Panel" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Panel"] }],
-  // Per visitor address, per minute: orders, dashboard sign-ins, visit pings.
+  // Orders, visits and shop controls (panel.js): one Durable Object with its own SQLite database. VAULT: the daily backups, in a second one.
+  "durable_objects": { "bindings": [{ "name": "PANEL", "class_name": "Panel" }, { "name": "VAULT", "class_name": "Vault" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Panel"] }, { "tag": "v2", "new_sqlite_classes": ["Vault"] }],
+  // Per minute: orders (per address and phone number), dashboard sign-ins, visit pings, and all orders from one address (mobile networks share addresses).
   "ratelimits": [
     { "name": "ORDER_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
     { "name": "LOGIN_LIMIT", "namespace_id": "1002", "simple": { "limit": 5, "period": 60 } },
-    { "name": "VISIT_LIMIT", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } }
+    { "name": "VISIT_LIMIT", "namespace_id": "1003", "simple": { "limit": 60, "period": 60 } },
+    { "name": "ORDER_IP_LIMIT", "namespace_id": "1004", "simple": { "limit": 40, "period": 60 } }
   ],
   "triggers": { "crons": ["0 * * * *"] },
   "observability": { "enabled": true },

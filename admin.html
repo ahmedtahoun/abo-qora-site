@@ -75,7 +75,7 @@ header small{font:700 14px Cairo,sans-serif;background:rgba(255,255,255,.16);bor
 .door{display:grid;grid-template-columns:1fr 1fr;gap:8px}.door button{background:var(--card);color:var(--deep);border:2px solid var(--line);min-height:56px}.door [aria-pressed=true]{background:var(--deep);color:#fff;border-color:var(--deep)}.vh{position:absolute;width:1px!important;height:1px;min-height:0;opacity:0;pointer-events:none}
 .tbl{width:100%;border-collapse:collapse}.tbl th{font-size:14px;color:var(--mute);text-align:start;font-weight:700}.tbl th,.tbl td{padding:7px 4px;border-bottom:1px solid var(--line)}.exp{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}.exp button{min-height:44px;padding:4px 12px}
 .sum div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}.sum .net{font-size:20px;font-weight:900;border:0}#enewx{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end}#enewx h2,#enewx .err{grid-column:1/-1;margin:0}#enewx label{font-size:14px;color:var(--mute);font-weight:700}
-.kpi b.down{color:var(--red)}.kpi b.up{color:var(--green)}#bdates{grid-template-columns:1fr 1fr auto}#bdates>div{grid-column:auto!important}#bdates input{padding-inline:8px}@media(max-width:600px){#bdates{grid-template-columns:1fr 1fr}#bdates button{grid-column:1/-1}}.short{display:none}@media(max-width:600px){nav button{font-size:13px;padding:8px 1px;line-height:1.35}.long{display:none}.short{display:inline}}
+.kpi b.down{color:var(--red)}.kpi b.up{color:var(--green)}#bdates{grid-template-columns:1fr 1fr auto}#bdates>div{grid-column:auto!important}#bdates input{padding-inline:8px}@media(max-width:600px){#bdates{grid-template-columns:1fr 1fr}#bdates button{grid-column:1/-1}}.exp a.ghost{border-radius:12px;padding:8px 12px;font-weight:700;text-decoration:none}#bak>button{margin:10px 0}.short{display:none}@media(max-width:600px){nav button{font-size:13px;padding:8px 1px;line-height:1.35}.long{display:none}.short{display:inline}}
 </style>
 </head>
 <body>
@@ -93,7 +93,7 @@ header small{font:700 14px Cairo,sans-serif;background:rgba(255,255,255,.16);bor
 <div id="e-dishes"><div class="find"><div><label class="mute" for="eq">دوّر على صنف</label><input id="eq" type="search" autocomplete="off"></div><div><label class="mute" for="ecat">القسم</label><select id="ecat"></select></div><button id="enew">+ صنف جديد</button></div><div id="elist"></div></div>
 <div id="e-areas" hidden><form class="panel" id="anew"><h2>منطقة جديدة</h2><div class="nw"><label>الاسم بالعربي<input name="name" required maxlength="60"></label><label>بالإنجليزي (اختياري)<input name="en" dir="ltr" maxlength="60"></label><label>التوصيل (ج.م)<input name="fee" inputmode="numeric" dir="ltr" required></label><label>الدقايق<input name="eta" inputmode="numeric" dir="ltr" required value="45"></label><button>ضيفها</button></div></form><label class="mute" for="aq">دوّر على منطقة</label><input id="aq" type="search" autocomplete="off"><div id="alist"></div></div>
 <div id="e-more" hidden></div></section>
-<section id="v-shop" hidden><div class="grid"><div class="panel sw" id="shop"></div><div class="panel"><h2>الأصناف اللي خلصت</h2><p class="mute">دوس «خلص» والصنف يتقفل على الموقع خلال دقيقة، من غير ما يتمسح.</p><label class="mute" for="dq">دوّر على صنف</label><input id="dq" type="search" autocomplete="off"><div id="dishes"></div></div></div></section>
+<section id="v-shop" hidden><div class="grid"><div class="panel sw" id="shop"></div><div class="panel"><h2>الأصناف اللي خلصت</h2><p class="mute">دوس «خلص» والصنف يتقفل على الموقع خلال دقيقة، من غير ما يتمسح.</p><label class="mute" for="dq">دوّر على صنف</label><input id="dq" type="search" autocomplete="off"><div id="dishes"></div></div><div class="panel" id="bak" hidden></div></div></section>
 </main>
 <nav aria-label="الأقسام"><button data-v="orders" aria-current="page">الطلبات<span class="badge" id="nb" hidden></span></button><button data-v="people" id="npeople" hidden>العملا<span class="badge" id="cb" hidden></span></button><button data-v="books" id="nbooks" hidden>الحسابات</button><button data-v="stats" id="nstats">الأرقام</button><button data-v="edit" id="nedit"><span class="long">تعديل الموقع</span><span class="short">الموقع</span></button><button data-v="shop" id="nshop">فتح وقفل</button></nav>
 </div>
@@ -102,6 +102,7 @@ header small{font:700 14px Cairo,sans-serif;background:rgba(255,255,255,.16);bor
 <dialog id="cust" class="cu"></dialog>
 <dialog id="lead" class="cu"><form novalidate autocomplete="off"><div class="dh"><h2>ضيف رقم</h2><button type="button" class="ghost" data-close>إقفل</button></div><p class="mute">لحد كلمك أو سأل ولسه ماطلبش. اللي بيطلب بيتسجل هنا لوحده.</p>
 <div><label for="l-phone">الموبايل</label><input id="l-phone" type="tel" inputmode="tel" dir="ltr" maxlength="17" placeholder="01xxxxxxxxx"></div><div><label for="l-name">الاسم</label><input id="l-name" maxlength="80"></div><div><label for="l-area">المنطقة (اختياري)</label><input id="l-area" maxlength="60"></div><div><label for="l-note">ملاحظة (اختياري)</label><textarea id="l-note" rows="2" maxlength="500" placeholder="مثال: سأل على عزومة 20 فرد"></textarea></div><p class="err" id="lderr" role="alert"></p><button>ضيفه</button></form></dialog>
+<dialog id="wipe" class="cu"><form novalidate><div class="dh"><h2>امسح طلبات</h2><button type="button" class="ghost" data-close>إقفل</button></div><p class="mute">علّم على الطلبات اللي عايز تمسحها، وسيب الطلبات الحقيقية من غير علامة. هتتاخد نسخة احتياطية قبل المسح.</p><button type="button" class="ghost" id="wall">علّم على الكل</button><div id="wlist"></div><b class="down" id="werr" role="alert"></b><button id="wgo" style="background:var(--red)" disabled>امسح</button></form></dialog>
 <dialog id="edit"><form novalidate></form></dialog><datalist id="sizes"></datalist>
 <dialog id="man"><form novalidate autocomplete="off"><div class="dh"><h2>طلب جديد</h2><button type="button" class="ghost" data-close>إقفل</button></div>
 <p class="mute">للتليفون والواتساب والفرع بس. طلبات الموقع بتوصل هنا لوحدها.</p>
@@ -130,7 +131,7 @@ async function api(path,body){
   if(r.status===401&&path!=='login'){const d=await r.json().catch(()=>({}));gate(d.setup);throw 0}
   return r.json()}
 const toast=(t)=>{const e=$('#toast');e.textContent=t;e.hidden=false;clearTimeout(e.t);e.t=setTimeout(()=>e.hidden=true,2600)};
-function gate(setup){clearTimeout(timer);$('#cust').close();$('#cust').innerHTML=$('#people').innerHTML=$('#books').innerHTML=$('#bexp').innerHTML=$('#stats').innerHTML='';eye(false);$('#app').hidden=true;$('#login').hidden=false;$('#lerr').textContent=setup?'اللوحة لسه مالهاش كلمة سر. لازم تتظبط من Cloudflare الأول.':'';$('#pw').focus()}
+function gate(setup){clearTimeout(timer);$('#wipe').close();$('#wlist').innerHTML='';$('#cust').close();$('#cust').innerHTML=$('#people').innerHTML=$('#books').innerHTML=$('#bexp').innerHTML=$('#stats').innerHTML=$('#bak').innerHTML='';eye(false);$('#app').hidden=true;$('#login').hidden=false;$('#lerr').textContent=setup?'اللوحة لسه مالهاش كلمة سر. لازم تتظبط من Cloudflare الأول.':'';$('#pw').focus()}
 // Two doors: management sees everything, staff see the orders. This device remembers the last one used.
 let door='staff';try{door=localStorage.getItem('aq-door')==='owner'?'owner':'staff'}catch(e){}
 function pickDoor(r){door=r;$('#usr').value=r==='owner'?'management':'staff';$('#dsay').textContent=r==='owner'?'كل حاجة: الطلبات والعملا والحسابات والأرقام والأسعار.':'استقبال الطلبات وتأكيدها ومتابعتها.';$('#pwl').textContent=r==='owner'?'كلمة سر الإدارة':'كلمة سر الموظفين';document.querySelectorAll('#door button').forEach((b)=>b.setAttribute('aria-pressed',b.dataset.r===r))}
@@ -298,12 +299,41 @@ $('#enewx').onsubmit=async(e)=>{e.preventDefault();$('#x-err').textContent='';$(
   if(!d?.ok){$('#x-err').textContent=d?.error||'ما اتسجلش. اتأكد من النت وجرّب تاني، مش هيتكرر.';return}xkey='';$('#x-amount').value=$('#x-note').value='';toast('المصروف اتسجل ✅');if(day<bk.from||day>bk.to)bs={from:day,to:day};books()};
 $('#bexp').onclick=async(e)=>{const b=e.target.closest('[data-x]');if(!b)return;const x=bk.expenses.find((i)=>i.id==b.dataset.x);if(!confirm(`تمسح مصروف ${x.kind} بـ ${egp(x.amount)}؟ مش هينفع يرجع.`))return;const d=await api('expense',{op:'remove',id:x.id}).catch(()=>null);if(!d?.ok)toast('ما اتمسحش، جرّب تاني.');books()};
 
+// ---------- backups (management only) ----------
+const WHY={auto:'يومية',hand:'بطلبك',before:'قبل استرجاع',wipe:'قبل مسح طلبات'},PARTS={orders:'طلب',people:'عميل متسجل',expenses:'مصروف',photos:'صورة',kv:'إعداد'};
+const inside=(c)=>['orders','people','expenses'].filter((k)=>c[k]).map((k)=>`${nf(c[k])} ${PARTS[k]}`).join(' · ')||'لسه مفيش طلبات',atT=(t)=>new Date(t).toLocaleString('ar-EG',{timeZone:'Africa/Cairo',weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit'});
+let bakAll=false;
+async function backups(){
+  const d=await api('backups').catch((e)=>e===0?0:null);if(d===0)return;if(!d?.ok){$('#bak').innerHTML='<h2>النسخ الاحتياطية</h2><p class="mute">ما فتحتش. اتأكد من النت وجرّب تاني.</p>';return}
+  const good=d.last&&Date.now()-d.last.at<26*3600000,list=bakAll?d.list:d.list.slice(0,5);
+  $('#bak').innerHTML=`<h2>النسخ الاحتياطية</h2><p class="${good?'mute':'warn'}">${good?`✅ آخر نسخة يومية: ${atT(d.last.at)}`:d.last?`⚠️ آخر نسخة يومية من ${atT(d.last.at)}. اعمل نسخة دلوقتي.`:'النسخة اليومية الأولى هتتعمل لوحدها خلال ساعة.'}</p>
+  <p class="mute">كل يوم بعد 5 الصبح بتتحفظ نسخة من الطلبات والعملا والمصاريف وتعديلات المنيو. بنحتفظ بآخر 30 يوم، وبنسخة من كل شهر لمدة سنة.</p><button data-b="now">اعمل نسخة دلوقتي</button>
+  ${list.map((x)=>`<div class="exp"><span><b>${atT(x.at)}</b> <span class="mute">${WHY[x.why]||''}</span><br><span class="mute">${inside(x.counts)}</span></span><a class="ghost" href="/api/admin/backup-file?id=${x.id}" download>نزّلها</a><button class="ghost" data-b="${x.id}">رجّع الناقص</button></div>`).join('')}
+  ${d.list.length>5&&!bakAll?`<button class="ghost" data-b="all">كل النسخ (${nf(d.list.length)})</button>`:''}
+  <p class="mute" style="margin-top:10px">الملف فيه أرقام العملا وعناوينهم. احفظه في مكان خاص وماتبعتوش في جروب.</p><button class="ghost" data-b="file">رجّع من ملف نزّلته</button><input class="vh" id="bakf" type="file" accept=".gz" tabindex="-1" aria-label="ملف النسخة"><button class="danger" data-b="wipe" style="display:block">امسح طلبات (تجربة مثلًا)</button>`}
+const bakAsk='هنرجّع الحاجات الناقصة بس من النسخة دي. أي حاجة موجودة دلوقتي مش هتتغير، واللي مسحته بإيدك بعد النسخة هيرجع. نكمل؟';
+async function bakDone(p){const d=await p.catch(()=>null);toast(d?.ok?(Object.keys(d.added||{}).length?'رجع: '+Object.entries(d.added).map(([k,n])=>`${nf(n)} ${PARTS[k]||'تعديل'}`).join(' · '):d.added?'مفيش حاجة ناقصة ✅':'النسخة اتعملت ✅'):d?.error||'ما نفعش. جرّب تاني.');backups()}
+$('#bak').onclick=(e)=>{const b=e.target.closest('[data-b]');if(!b)return;const k=b.dataset.b;if(k==='all'){bakAll=true;return backups()}if(k==='wipe')return openWipe();if(k==='file')return $('#bakf').click();if(k!=='now'&&!confirm(bakAsk))return;b.disabled=true;bakDone(k==='now'?api('backup',{}):api('restore',{id:Number(k)}))};
+$('#bak').onchange=(e)=>{const f=e.target.files?.[0];if(f&&confirm(bakAsk))bakDone(fetch('/api/admin/restore-file',{method:'POST',headers:{'content-type':'application/gzip'},body:f}).then((r)=>r.json()));e.target.value=''};
+
+let wipeList=[];
+const wiped=()=>[...document.querySelectorAll('#wlist input:checked')].map((i)=>Number(i.value));
+function wipeCount(){const n=wiped().length;$('#wgo').disabled=!n;$('#wgo').textContent=n?`امسح ${ords(n)}، وسيب ${nf(wipeList.length-n)}`:'امسح';$('#wall').textContent=n&&n===wipeList.length?'شيل كل العلامات':'علّم على الكل'}
+async function openWipe(){const d=await api('orders-list').catch((e)=>e===0?0:null);if(d===0)return;if(!d?.ok)return toast('ما فتحش. اتأكد من النت وجرّب تاني.');wipeList=d.orders;$('#werr').textContent='';
+  $('#wlist').innerHTML=d.orders.map((o)=>`<label class="ck" style="gap:10px;padding:10px 0;border-bottom:1px solid var(--line)"><input type="checkbox" value="${o.n}"><span><b>${esc(o.name)}</b> · ${egp(o.total)}<br><span class="mute">${esc(o.code)} · <span dir="ltr">${esc(o.phone)}</span> · ${atT(o.at)}${o.test?' · 🧪 تجربة':''}</span></span></label>`).join('')||'<p class="mute">مفيش طلبات.</p>';wipeCount();$('#wipe').showModal()}
+$('#wlist').onchange=wipeCount;$('#wipe [data-close]').onclick=()=>$('#wipe').close();
+$('#wall').onclick=()=>{const all=wiped().length<wipeList.length;document.querySelectorAll('#wlist input').forEach((i)=>i.checked=all);wipeCount()};
+$('#wipe form').onsubmit=async(e)=>{e.preventDefault();const ns=wiped();if(!ns.length)return;const left=wipeList.filter((o)=>!ns.includes(o.n));
+  if(!confirm(`هتمسح ${ords(ns.length)} من اللوحة والحسابات والعملا.\n\n${left.length?'هيفضل: '+left.slice(0,5).map((o)=>`${o.name} (${o.code})`).join('، ')+(left.length>5?` و${nf(left.length-5)} غيرهم`:''):'مش هيفضل ولا طلب!'}\n\nتمسح؟`))return;
+  $('#wgo').disabled=true;const d=await api('orders-remove',{ns}).catch((x)=>x===0?0:null);if(d===0)return;if(!d?.ok){$('#werr').textContent=d?.error||'ما اتأكدناش إن المسح تم. اقفل وافتح القايمة تاني.';$('#wgo').disabled=false;return}
+  $('#wipe').close();$('#wlist').innerHTML='';toast(`اتمسح ${ords(d.removed)} ✅`);backups();load()};
+
 // ---------- shop ----------
 let shop=null;
 async function setShop(b){const d=await api(role==='owner'?'store':'soldout',b).catch((e)=>e===0?0:null);if(d===0)return;if(d?.ok){gotShop(d);toast('اتحفظ ✅')}else{toast(d?.error||'ما اتحفظش، جرّب تاني.');if(shop)drawShop()}}
 // Staff see this page only when the owner allows it, and only the sold-out list on it.
 const gotShop=(d)=>{if(role!=='owner')ed={menu:d.menu};shop=d;drawShop()};
-function setNav(can){const own=role==='owner';$('nav').hidden=!own&&!can;$('#nstats').hidden=$('#nedit').hidden=$('#npeople').hidden=$('#nbooks').hidden=!own;$('#shop').hidden=!own;$('#nshop').textContent=own?'فتح وقفل':'أصناف خلصت';if(!own&&view!=='orders'&&!(can&&view==='shop'))show('orders')}
+function setNav(can){const own=role==='owner';$('nav').hidden=!own&&!can;$('#nstats').hidden=$('#nedit').hidden=$('#npeople').hidden=$('#nbooks').hidden=!own;$('#shop').hidden=$('#bak').hidden=!own;$('#nshop').textContent=own?'فتح وقفل':'أصناف خلصت';if(!own&&view!=='orders'&&!(can&&view==='shop'))show('orders')}
 function drawShop(){
   if(role!=='owner')return drawDishes();
   $('#shop').innerHTML=`<h2>استقبال الطلبات</h2><p><b class="${shop.open?'up':'down'}">${shop.open?'🟢 الموقع بيستقبل طلبات':'🔴 الموقع واقف، مفيش أي طلبات جديدة'}</b></p><button id="tog" class="${shop.open?'danger':''}">${shop.open?'وقّف الطلبات دلوقتي':'افتح الطلبات'}</button>
@@ -393,7 +423,7 @@ $('#aq').oninput=drawAreas;
 
 function drawMore(){const s={...DEFAULT_SETTINGS,...ed.menu.settings},ex=ed.menu.extras||{},set=!!ed.menu.settings?.hours;
   $('#e-more').innerHTML=`<div class="grid"><form class="panel sw" id="fh"><h2>مواعيد العمل</h2>${set?'':'<p class="warn" style="margin:0">المواعيد دي تقريبية لحد ما تأكدها. راجعها واحفظ.</p>'}${s.hours.map((h,d)=>`<div class="hr"><label class="ck"><input type="checkbox" ${h.open?'checked':''}> ${DAY_AR[d]}</label><span>بيفتح<input type="time" aria-label="${DAY_AR[d]} بيفتح" value="${h.from}"></span><span>بيقفل<input type="time" aria-label="${DAY_AR[d]} بيقفل" value="${h.to}"></span></div>`).join('')}<p class="mute">لو بتقفل بعد نص الليل اكتب الميعاد عادي، زي 02:00.</p><button>احفظ المواعيد</button></form>
-  <form class="panel sw" id="fs"><h2>الطلب والتوصيل</h2>${field('s-min','أقل طلب للتوصيل (ج.م)',s.minOrder,priceIn)}${field('s-free','التوصيل ببلاش من (ج.م)',s.freeDelivery,priceIn)}<p class="mute">اكتب 0 لو مفيش توصيل ببلاش.</p>${field('s-max','وده للمناطق اللي توصيلها لحد (ج.م)',s.freeDeliveryMaxFee,priceIn)}<button>احفظ</button></form>
+  <form class="panel sw" id="fs"><h2>الطلب والتوصيل</h2>${field('s-min','أقل طلب للتوصيل (ج.م)',s.minOrder,priceIn)}${field('s-free','التوصيل ببلاش من (ج.م)',s.freeDelivery,priceIn)}<p class="mute">اكتب 0 لو مفيش توصيل ببلاش.</p>${field('s-max','وده للمناطق اللي توصيلها لحد (ج.م)',s.freeDeliveryMaxFee,priceIn)}<p class="mute">2000 معناها كل المناطق.</p><button>احفظ</button></form>
   <div class="panel sw"><h2>أسعار الإضافات</h2>${Object.entries(ADD).map(([k,a])=>`<form class="ex" data-k="${k}"><label for="x-${k}">${esc(a.ar)}</label><input id="x-${k}" ${priceIn} value="${ex[k]??a.p}"><button>احفظ</button></form>`).join('')}</div>
   <form class="panel sw" id="fw"><h2>واتساب الطلبات</h2><p class="mute">الرقم اللي طلبات العملا بتتبعت عليه.</p><label for="s-wa">الرقم</label><input id="s-wa" type="tel" dir="ltr" value="${esc(ed.menu.wa||LIVE.wa)}"><button>غيّر الرقم</button></form></div>`}
 $('#e-more').onsubmit=(e)=>{e.preventDefault();const f=e.target;
@@ -441,7 +471,7 @@ $('#man form').onsubmit=async(e)=>{e.preventDefault();const b=$('#msave'),v=(id)
   $('#man').close();toast(`الطلب ${d.code} اتسجل ✅`);$('#q').value='';load()};
 $('#madd').onclick=openManual;
 
-function show(v){view=v;for(const k of['orders','people','books','stats','edit','shop'])$('#v-'+k).hidden=k!==v;document.querySelectorAll('nav button').forEach((b)=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);if(v==='stats')stats();if(v==='people')people();if(v==='books')books();if(v==='edit')loadEdit();if(v==='shop'&&role!=='owner')return void api('soldout').then((d)=>d.ok?gotShop(d):toast(d.error)).catch((e)=>{if(e!==0)toast('ما فتحش، جرّب تاني.')});if(v==='shop')api('store').then(async(d)=>{shop=d;if(role==='owner'&&!ed){const m=await api('menu').catch(()=>null);if(m?.ok)ed=m}drawShop()}).catch(()=>{})}
+function show(v){view=v;for(const k of['orders','people','books','stats','edit','shop'])$('#v-'+k).hidden=k!==v;document.querySelectorAll('nav button').forEach((b)=>b.dataset.v===v?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));scrollTo(0,0);if(v==='stats')stats();if(v==='people')people();if(v==='books')books();if(v==='edit')loadEdit();if(v==='shop'&&role==='owner')backups();if(v==='shop'&&role!=='owner')return void api('soldout').then((d)=>d.ok?gotShop(d):toast(d.error)).catch((e)=>{if(e!==0)toast('ما فتحش، جرّب تاني.')});if(v==='shop')api('store').then(async(d)=>{shop=d;if(role==='owner'&&!ed){const m=await api('menu').catch(()=>null);if(m?.ok)ed=m}drawShop()}).catch(()=>{})}
 $('nav').onclick=(e)=>{const b=e.target.closest('button');if(b)show(b.dataset.v)};
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#app').hidden)load()});
 async function start(){$('#login').hidden=true;$('#app').hidden=false;known=null;show('orders');await load();await goOrder()}

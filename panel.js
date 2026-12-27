@@ -11,6 +11,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { BASE, mergeMenu, fullWhen } from './menu-data.js';
 import { edit, manualOrder, BY_HAND } from './menu-edit.js';
+import { pack, unpack, toText, fromText, keep } from './backup.js';
 
 const MIN = 60000, DAY = 86400000, LATE_MIN = 5, MAX_PHOTO = 600000, KEEP_EDITS = 30;
 export const STATUS = { new: 'جديد', confirmed: 'اتأكد', kitchen: 'بيتحضّر', out: 'خرج للتوصيل', done: 'اتسلم', cancelled: 'اتلغى' };
@@ -41,6 +42,22 @@ const daysBack = (n, now = Date.now()) => cairoDay(now - (n - 1) * DAY);
 
 // ---------- requests ----------
 const store = (env) => env.PANEL.get(env.PANEL.idFromName('main'));
+// ---------- a rush: every visit reads the shop, so each Cloudflare server keeps it for 5 seconds instead of asking the database ----------
+const FRESH = 5000, STALE = 30000;
+let known = { at: 0, asked: 0, s: null };
+export const forget = () => { known.at = 0; }; // the owner just changed something
+async function shopNow(env) {
+  const now = Date.now(), age = now - known.at;
+  if (known.s && (age < FRESH || (age < STALE && now - known.asked < FRESH))) return known.s; // one request asks again; the others don't wait for it
+  known.asked = now;
+  try { const s = await store(env).shop(true); known = { at: Date.now(), asked: now, s }; return s; }
+  catch (e) { if (!known.s) throw e; console.error('shop: using the last known', String(e)); return known.s; } // the database is down: the menu still opens
+}
+// An order must not be lost to a moment's trouble: try again. The order's key makes a repeat harmless.
+async function sure(fn) {
+  for (let i = 0; ; i++) try { return await fn(); } catch (e) { if (i >= 3) throw e; await new Promise((r) => setTimeout(r, 200 * 2 ** i + Math.random() * 200)); }
+}
+let counting = 0; // visits being written now: past a point they are skipped, to leave the database to orders
 const ip = (req) => req.headers.get('cf-connecting-ip') || 'local';
 const allowed = async (limiter, key) => !limiter || (await limiter.limit({ key })).success;
 const sameSite = (req, url) => { const o = req.headers.get('origin'); return !o || o === url.origin || /^https:\/\/(www\.)?aboqoura\.com$/.test(o); };
@@ -54,22 +71,27 @@ export async function panel(req, env, url, ctx) {
   const p = url.pathname;
   if (p === '/store.js') {
     let s = {};
-    try { s = await store(env).shop(true); } catch (e) { console.error('store.js', e); } // the menu must open even if this fails
+    try { s = await shopNow(env); } catch (e) { console.error('store.js', e); } // the menu must open even if this fails
     return new Response(`window.STORE=${JSON.stringify(s).replace(/</g, '\\u003c')};`, { headers: { 'content-type': 'text/javascript; charset=utf-8', 'cache-control': 'no-store' } });
   }
   if (p.startsWith('/u/')) return photo(req, env, url, ctx);
   if (!p.startsWith('/api/')) return null;
   if (req.method === 'POST' && !sameSite(req, url)) return json({ ok: false, error: 'origin' }, 403);
 
-  if (p === '/api/store') return json(await store(env).shop());
+  if (p === '/api/store') {
+    try { const { menu: _menu, ...s } = await shopNow(env); return json(s); } catch (e) { console.error('store', String(e)); return json({ ok: false }, 503); }
+  }
   if (p === '/api/order' && req.method === 'POST') {
-    if (!(await allowed(env.ORDER_LIMIT, ip(req)))) return json({ ok: false, error: 'too many' }, 429);
+    // Phones on the same mobile network can share one address, so the tight limit is per address and phone number.
+    if (!(await allowed(env.ORDER_IP_LIMIT, ip(req)))) return json({ ok: false, error: 'too many' }, 429);
     const o = cleanOrder(await body(req));
     if (!o) return json({ ok: false, error: 'bad order' }, 400);
-    o.vid = await visitor(req, env);
+    if (!(await allowed(env.ORDER_LIMIT, ip(req) + '|' + o.phone))) return json({ ok: false, error: 'too many' }, 429);
+    o.vid = await visitor(req, env).catch(() => '');
     o.test = (await session(req, env)) ? 1 : 0; // an order placed from a signed-in staff phone is a test: kept, never counted
-    const r = await store(env).addOrder(o);
-    if (r.isNew) ctx.waitUntil(store(env).alertNew(r.n));
+    let r;
+    try { r = await sure(() => store(env).addOrder(o)); } catch (e) { console.error('ORDER NOT SAVED', String(e)); return json({ ok: false, error: 'busy' }, 503); } // the customer's page keeps trying
+    if (r.isNew) ctx.waitUntil(sure(() => store(env).alertNew(r.n)));
     return json({ ok: true });
   }
   if (p === '/api/telegram' && req.method === 'POST') {
@@ -90,7 +112,9 @@ export async function panel(req, env, url, ctx) {
     if (!(await allowed(env.VISIT_LIMIT, ip(req)))) return json({ ok: true });
     const b = await body(req, 2000);
     if (!b || !(b.t in STEP) || b.t === 'order') return json({ ok: false }, 400);
-    await store(env).hit({ vid: await visitor(req, env), step: STEP[b.t], src: source(b), page: str(b.p, 60) || '/', dev: /ipad|tablet/i.test(ua) ? 'tablet' : /mobi|android|iphone/i.test(ua) ? 'mobile' : 'desktop', city: str(req.cf?.city, 60), country: str(req.cf?.country, 2) });
+    if (counting >= 40) return json({ ok: true });
+    counting++;
+    try { await store(env).hit({ vid: await visitor(req, env), step: STEP[b.t], src: source(b), page: str(b.p, 60) || '/', dev: /ipad|tablet/i.test(ua) ? 'tablet' : /mobi|android|iphone/i.test(ua) ? 'mobile' : 'desktop', city: str(req.cf?.city, 60), country: str(req.cf?.country, 2) }); } catch (e) { console.error('visit', String(e)); } finally { counting--; }
     return json({ ok: true });
   }
   if (p.startsWith('/api/admin/')) return admin(req, env, url, ctx);
@@ -113,9 +137,9 @@ async function photo(req, env, url, ctx) {
 // The menu as customers see it now, for the search pages (worker.js). null while the owner hasn't changed anything.
 let seen = { mv: 0 };
 export async function liveMenu(env) {
-  const got = await store(env).menuSince(seen.mv);
+  const got = await shopNow(env);
   if (!got.mv) return null;
-  if (got.menu) {
+  if (got.mv !== seen.mv) {
     const m = mergeMenu(BASE, got.menu), shown = (i) => !i.hidden;
     seen = { mv: got.mv, made: {}, data: { ITEMS0: m.items.filter(shown), SAWANI0: m.sawani.filter(shown), CATS: BASE.cats, AREAS0: m.areas, hours: got.menu.settings?.hours } };
   }
@@ -132,8 +156,11 @@ export function source(b) {
 }
 
 // The visitor's number for one day only: a hash with a random word that is thrown away the next day, so it can't be traced back.
+let word = {};
 async function visitor(req, env) {
-  const salt = await store(env).salt();
+  const day = cairoDay(Date.now());
+  if (word.day !== day) word = { day, w: await store(env).salt() };
+  const salt = word.w;
   const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}|${ip(req)}|${req.headers.get('user-agent')}`));
   return [...new Uint8Array(h)].slice(0, 9).map((b) => b.toString(16).padStart(2, '0')).join('');
 }
@@ -209,12 +236,13 @@ async function admin(req, env, url, ctx) {
     return json(r.ok ? { ok: true, code: r.code } : r);
   }
   // Sold-out dishes on their own, so staff who may mark them still can't reach anything else about the shop.
+  if (post && ['store', 'soldout', 'menu', 'restore', 'restore-file'].includes(p)) { const r = await changes(p, req, s, role); forget(); return r; }
   if (p === 'soldout') {
     if (role !== 'owner' && !(await s.staffCanSell())) return json({ ok: false, error: 'الإدارة قافلة الأصناف للموظفين.' }, 403);
-    return json(await s.soldOut(post ? (await body(req)) || {} : null));
+    return json(await s.soldOut(null));
   }
   if (role !== 'owner') return json({ ok: false, error: 'owner only' }, 403); // staff: orders only
-  if (p === 'store') return json(await s.ownerShop(post ? (await body(req)) || {} : null));
+  if (p === 'store') return json(await s.ownerShop(null));
   if (p === 'stats') return json(await s.stats(days));
   if (p === 'books' && post) return json(await s.books((await body(req)) || {}));
   if (p === 'expense' && post) return json(await s.expense((await body(req)) || {}));
@@ -222,7 +250,15 @@ async function admin(req, env, url, ctx) {
   if (p === 'customers' && post) return json(await s.customers((await body(req)) || {}));
   if (p === 'customer' && post) return json(await s.customer((await body(req)) || {}));
   if (p === 'customers-export') return new Response('\ufeff' + (await s.customersCsv({ group: url.searchParams.get('group'), area: url.searchParams.get('area') })), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="aboqoura-customers-${cairoDay(Date.now())}.csv"`, 'cache-control': 'no-store' } });
-  if (p === 'menu') { if (!post) return json(await s.menuForOwner()); const b = await body(req); return json(b ? await s.editMenu(b) : { ok: false, error: 'مش مفهوم.' }); }
+  if (p === 'menu') return json(await s.menuForOwner());
+  if (p === 'backups') return json(await s.backups());
+  if (p === 'orders-list') return json(await s.ordersList());
+  if (p === 'orders-remove' && post) return json(await s.removeOrders((await body(req))?.ns));
+  if (p === 'backup' && post) return json(await s.backup('hand'));
+  if (p === 'backup-file') {
+    const f = await env.VAULT.get(env.VAULT.idFromName('main')).file(num(url.searchParams.get('id'), 1e9));
+    return f ? new Response(f.bytes, { headers: { 'content-type': 'application/gzip', 'content-disposition': `attachment; filename="aboqoura-backup-${f.day}.json.gz"`, 'cache-control': 'no-store' } }) : json({ ok: false, error: 'not found' }, 404);
+  }
   if (p === 'photo' && post) {
     const size = Number(req.headers.get('content-length')) || 0;
     if (size > MAX_PHOTO) return json({ ok: false, error: 'الصورة كبيرة.' }, 413);
@@ -234,6 +270,71 @@ async function admin(req, env, url, ctx) {
   if (p === 'test-alert' && post) return json(await s.testAlert());
   if (p === 'export') return new Response('\ufeff' + (await s.csv(days)), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="aboqoura-orders-${cairoDay(Date.now())}.csv"`, 'cache-control': 'no-store' } });
   return json({ ok: false, error: 'not found' }, 404);
+}
+
+// What changes the shop customers see. Staff reach only the sold-out list, and only while the owner allows it.
+async function changes(p, req, s, role) {
+  if (p === 'soldout') return role === 'owner' || (await s.staffCanSell()) ? json(await s.soldOut((await body(req)) || {})) : json({ ok: false, error: 'الإدارة قافلة الأصناف للموظفين.' }, 403);
+  if (role !== 'owner') return json({ ok: false, error: 'owner only' }, 403);
+  if (p === 'store') return json(await s.ownerShop((await body(req)) || {}));
+  if (p === 'restore') return json(await s.restore({ id: num((await body(req))?.id, 1e9) }));
+  if (p === 'restore-file') {
+    if (Number(req.headers.get('content-length')) > MAX_BACKUP) return json({ ok: false, error: 'الملف كبير.' }, 413);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    return bytes.length > MAX_BACKUP ? json({ ok: false, error: 'الملف كبير.' }, 413) : json(await s.restore({ bytes }));
+  }
+  const b = await body(req);
+  return json(b ? await s.editMenu(b) : { ok: false, error: 'مش مفهوم.' });
+}
+
+// ---------- backups: kept in a database of their own, so nothing that goes wrong in the main one can reach them ----------
+const MAX_BACKUP = 25e6, PART = 1e6;
+const SAVED = ['orders', 'people', 'expenses', 'edits'], SETTINGS = ['menu', 'mv', 'shop', 'staffAdd', 'staffOut', 'chat']; // visitor counts, and the Telegram secret, stay out
+export class Vault extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.sql = ctx.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS saves (id INTEGER PRIMARY KEY AUTOINCREMENT, day TEXT, at INTEGER, why TEXT, size INTEGER, counts TEXT);
+      CREATE TABLE IF NOT EXISTS parts (save INTEGER, i INTEGER, data BLOB, PRIMARY KEY (save, i));
+      CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, at INTEGER, data BLOB);`);
+  }
+  all(q, ...a) { return this.sql.exec(q, ...a).toArray(); }
+  havePhotos() { return this.all('SELECT id FROM photos').map((r) => r.id); }
+  addPhoto(id, at, data) { this.sql.exec('INSERT OR IGNORE INTO photos(id,at,data) VALUES(?,?,?)', id, at, data); }
+  // why: 'auto' (daily), 'hand' (the owner asked), 'before' (just before a restore), 'wipe' (just before orders are deleted)
+  async save(day, why, bytes, expect) {
+    let id;
+    this.ctx.storage.transactionSync(() => {
+      id = this.all('INSERT INTO saves(day,at,why,size,counts) VALUES(?,?,?,?,?) RETURNING id', day, Date.now(), why, bytes.length, JSON.stringify(expect))[0].id;
+      for (let i = 0; i * PART < bytes.length; i++) this.sql.exec('INSERT INTO parts(save,i,data) VALUES(?,?,?)', id, i, bytes.slice(i * PART, (i + 1) * PART));
+    });
+    try { // read back what was written, before anything older is let go
+      const { counts } = await unpack(this.load(id));
+      if (Object.keys({ ...expect, ...counts }).some((k) => counts[k] !== expect[k])) throw new Error('counts');
+    } catch (e) { this.drop([id]); throw new Error('backup check failed: ' + e.message); }
+    const autos = this.all("SELECT id, day FROM saves WHERE why='auto' ORDER BY id DESC"), stay = keep([...new Set(autos.map((r) => r.day))]), seen = new Set();
+    this.drop(autos.filter((r) => !stay.has(r.day) || seen.has(r.day) || !seen.add(r.day)).map((r) => r.id));
+    this.drop(this.all("SELECT id FROM saves WHERE why!='auto' ORDER BY id DESC LIMIT -1 OFFSET 10").map((r) => r.id));
+    return { id };
+  }
+  drop(ids) { for (const id of ids) { this.sql.exec('DELETE FROM parts WHERE save=?', id); this.sql.exec('DELETE FROM saves WHERE id=?', id); } }
+  list() { return this.all('SELECT id, day, at, why, size, counts FROM saves ORDER BY id DESC').map((r) => ({ ...r, counts: JSON.parse(r.counts) })); }
+  load(id) {
+    const parts = this.all('SELECT data FROM parts WHERE save=? ORDER BY i', id).map((r) => new Uint8Array(r.data));
+    if (!parts.length) return null;
+    const out = new Uint8Array(parts.reduce((s, p) => s + p.length, 0)); let at = 0;
+    for (const p of parts) { out.set(p, at); at += p.length; }
+    return out;
+  }
+  photo(id) { return this.all('SELECT at, data FROM photos WHERE id=?', id)[0] || null; }
+  // To download: the same backup with the uploaded photos inside, so the file is enough on its own.
+  async file(id) {
+    const bytes = this.load(id);
+    if (!bytes) return null;
+    const { head, rows } = await unpack(bytes);
+    return { day: head.day, bytes: (await pack(head, this.withPhotos(rows))).bytes };
+  }
+  *withPhotos(rows) { yield* rows; for (const id of this.havePhotos()) { const x = this.photo(id); yield ['photos', { id, at: x.at, data: toText(x.data) }]; } }
 }
 
 // ---------- storage ----------
@@ -255,6 +356,7 @@ export class Panel extends DurableObject {
       CREATE INDEX IF NOT EXISTS expenses_day ON expenses(day);
       CREATE TABLE IF NOT EXISTS people (phone TEXT PRIMARY KEY, at INTEGER, name TEXT, area TEXT, note TEXT, follow TEXT, contacted INTEGER, mute INTEGER DEFAULT 0);
       CREATE TABLE IF NOT EXISTS photos (id TEXT PRIMARY KEY, at INTEGER, data BLOB);
+      CREATE TABLE IF NOT EXISTS outbox (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER, text TEXT, silent INTEGER, n INTEGER);
     `);
     if (!this.one("SELECT 1 AS x FROM sqlite_master WHERE name='orders' AND sql LIKE '%fee_open%'")) this.sql.exec('ALTER TABLE orders ADD COLUMN fee_open INTEGER DEFAULT 0');
     if (!this.one("SELECT 1 AS x FROM sqlite_master WHERE name='orders' AND sql LIKE '%tg TEXT%'")) this.sql.exec('ALTER TABLE orders ADD COLUMN tg TEXT'); // its Telegram messages
@@ -288,8 +390,7 @@ export class Panel extends DurableObject {
     const n = this.one(`INSERT INTO orders(key,code,at,day,name,phone,mode,area,address,landmark,lat,lng,items,sub,fee,total,cash_with,time,when_ts,kitchen,rider,lang,src,odd,test,fee_open)
       VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING n`,
       o.key, o.code, now, day, o.name, o.phone, o.mode, o.area, o.address, o.landmark, o.lat, o.lng, JSON.stringify(o.items), o.sub, o.fee, o.total, o.cash_with, o.time, o.when_ts, o.kitchen, o.rider, o.lang, v?.src || 'direct', o.odd, o.test, o.fee_open || 0).n;
-    const at = await this.ctx.storage.getAlarm();
-    if (!at) await this.ctx.storage.setAlarm(now + LATE_MIN * MIN);
+    await this.wake(now + LATE_MIN * MIN);
     return { n, isNew: true };
   }
   // Typed in by staff: they have already spoken to the customer, so it starts confirmed. The key makes a second tap harmless.
@@ -387,7 +488,6 @@ export class Panel extends DurableObject {
   }
 
   // ---------- the menu: what the owner changed, on top of data.js ----------
-  menuSince(mv) { const now = this.get('mv', 0); return now === mv ? { mv } : { mv: now, menu: this.get('menu', {}) }; }
   menuForOwner() { return { ok: true, menu: this.get('menu', {}), last: this.one('SELECT at, what FROM edits ORDER BY id DESC LIMIT 1') || null }; }
   editMenu(b) {
     const menu = this.get('menu', {});
@@ -416,6 +516,62 @@ export class Panel extends DurableObject {
     return { ok: true, img: `u/${id}.jpg` };
   }
   photo(id) { return this.one('SELECT data FROM photos WHERE id=?', id)?.data || null; }
+
+  // ---------- backups ----------
+  vault() { return this.env.VAULT.get(this.env.VAULT.idFromName('main')); }
+  *dump() {
+    for (const t of SAVED) for (let last = 0, rows; (rows = this.all(`SELECT rowid AS _r, * FROM ${t} WHERE rowid>? ORDER BY rowid LIMIT 500`, last)).length; last = rows.at(-1)._r) for (const { _r, ...r } of rows) yield [t, r];
+    for (const k of SETTINGS) { const v = this.get(k); if (v !== null) yield ['kv', { k, v }]; }
+  }
+  async backup(why = 'auto') {
+    const v = this.vault(), at = Date.now(), day = cairoDay(at);
+    try {
+      const have = new Set(await v.havePhotos());
+      for (const { id } of this.all('SELECT id FROM photos')) if (!have.has(id)) { const x = this.one('SELECT at, data FROM photos WHERE id=?', id); await v.addPhoto(id, x.at, x.data); }
+      const { bytes, counts } = await pack({ day, at }, this.dump()), { id } = await v.save(day, why, bytes, counts);
+      if (why === 'auto') this.set('backup', { day, at });
+      return { ok: true, id, counts };
+    } catch (e) { console.error('BACKUP FAILED', String(e)); return { ok: false, error: 'النسخة ما اتعملتش. جرّب تاني.' }; }
+  }
+  async backups() { return { ok: true, last: this.get('backup'), list: await this.vault().list() }; }
+  // Deleting orders (test ones, say): only the ones named, and only after a backup that has them.
+  ordersList() { return { ok: true, orders: this.all('SELECT n, code, at, name, phone, total, status, test FROM orders ORDER BY n DESC LIMIT 500') }; }
+  async removeOrders(ns) {
+    if (!Array.isArray(ns) || !ns.length || ns.length > 500 || ns.some((n) => !Number.isInteger(n) || n < 1)) return { ok: false, error: 'حدد الطلبات الأول.' };
+    if (!(await this.backup('wipe')).ok) return { ok: false, error: 'ما عرفناش ناخد نسخة احتياطية، فما اتمسحش حاجة. جرّب تاني.' };
+    let removed = 0;
+    this.ctx.storage.transactionSync(() => {
+      for (const n of new Set(ns)) { removed += this.all('DELETE FROM orders WHERE n=? RETURNING n', n).length; this.sql.exec('DELETE FROM outbox WHERE n=?', n); }
+    });
+    return { ok: true, removed };
+  }
+  // Puts back what is missing and touches nothing that is there, so orders that came after the backup are safe.
+  async restore({ id, bytes }) {
+    let b;
+    try { b = await unpack(bytes || (await this.vault().load(id))); } catch { return { ok: false, error: 'الملف ده مش نسخة احتياطية سليمة. ما اتغيرش حاجة.' }; }
+    const photos = bytes ? [] : await this.vault().havePhotos(), before = await this.backup('before');
+    if (!before.ok) return { ok: false, error: 'ما عرفناش ناخد نسخة قبل الاسترجاع، فما اتغيرش حاجة.' };
+    const added = {}, cols = Object.fromEntries([...SAVED, 'photos'].map((t) => [t, this.all(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name)]));
+    const put = (t, r) => {
+      const c = cols[t].filter((k) => k in r);
+      if (this.all(`INSERT OR IGNORE INTO ${t}(${c.join()}) VALUES(${c.map(() => '?').join()}) RETURNING 1 AS x`, ...c.map((k) => r[k])).length) added[t] = (added[t] || 0) + 1;
+    };
+    const noEdits = !this.one('SELECT 1 AS x FROM edits LIMIT 1'), noMenu = this.get('mv') === null;
+    this.ctx.storage.transactionSync(() => {
+      for (const [t, r] of b.rows) {
+        if (t === 'kv') { if (SETTINGS.includes(r.k) && this.get(r.k) === null && (noMenu || !['menu', 'mv'].includes(r.k))) { this.set(r.k, r.v); added.kv = (added.kv || 0) + 1; } }
+        else if (t === 'edits') { if (noEdits) put(t, r); }
+        else if (t === 'photos') put(t, { ...r, data: fromText(r.data) });
+        else if (t === 'orders' || t === 'expenses') {
+          const no = t === 'orders' ? 'n' : 'id', { [no]: number, ...rest } = r;
+          if (this.one(`SELECT 1 AS x FROM ${t} WHERE key=?`, r.key)) continue;
+          put(t, { ...(this.one(`SELECT 1 AS x FROM ${t} WHERE ${no}=?`, number) ? {} : { [no]: number }), ...rest, ...(t === 'orders' ? { late: 1 } : {}) }); // its number was given to a newer one: it gets the next
+        } else if (SAVED.includes(t)) put(t, r);
+      }
+    });
+    for (const p of photos) if (!this.one('SELECT 1 AS x FROM photos WHERE id=?', p)) { const x = await this.vault().photo(p); put('photos', { id: p, at: x.at, data: x.data }); }
+    return { ok: true, day: b.head.day, added };
+  }
 
   // ---------- numbers ----------
   stats(days) {
@@ -566,12 +722,19 @@ export class Panel extends DurableObject {
       const t = await r.text(); let d = {};
       try { d = JSON.parse(t); } catch { /* not json */ }
       if (!r.ok && !/not modified/.test(t)) console.error('telegram', method, r.status, t.slice(0, 200));
-      return { ...d, ok: r.ok };
-    } catch (e) { console.error('telegram', method, String(e?.name)); return { ok: false }; }
+      return { ...d, ok: r.ok, code: r.status };
+    } catch (e) { console.error('telegram', method, String(e?.name)); return { ok: false, code: 0 }; }
   }
   // `n`: the order this message is about. It gets that order's buttons, and is remembered so the buttons can change with it.
-  async tell(text, silent = false, n = 0, keys = null) {
+  // Telegram takes 20 messages a minute in a group. Past that, or while it is down, messages wait here in order and go out by themselves.
+  async tell(text, silent = false, n = 0, keys = null, queued = false) {
     if (!this.env.TELEGRAM_BOT_TOKEN || !this.env.TELEGRAM_CHAT_ID) return { ok: false, error: 'setup' };
+    const later = async () => {
+      this.sql.exec('INSERT INTO outbox(at,text,silent,n) VALUES(?,?,?,?)', Date.now(), text, silent ? 1 : 0, n);
+      await this.wake(Math.max(this.get('tgWait', 0), Date.now() + 1000));
+      return { ok: false, error: 'telegram' };
+    };
+    if (!keys && !queued && (this.get('tgWait', 0) > Date.now() || this.one('SELECT 1 AS x FROM outbox LIMIT 1'))) return later();
     if (n) await this.listen();
     const said = text.slice(0, 4000), at = n ? said.lastIndexOf(ORDER_LINK) : -1, code = at >= 0 && this.one('SELECT code FROM orders WHERE n=?', n)?.code;
     const entities = code ? [{ type: 'text_link', offset: at, length: ORDER_LINK.length, url: `${PANEL_URL}#${code}` }] : undefined;
@@ -579,6 +742,10 @@ export class Panel extends DurableObject {
     let r = await send(this.chat());
     const to = !r.ok && r.parameters?.migrate_to_chat_id;
     if (to) { this.set('chat', { from: String(this.env.TELEGRAM_CHAT_ID), to: String(to) }); r = await send(String(to)); }
+    if (!r.ok && !keys && (r.code === 429 || r.code === 0 || r.code >= 500)) {
+      this.set('tgWait', Date.now() + Math.min(300, Math.max(5, Number(r.parameters?.retry_after) || 30)) * 1000);
+      return queued ? { ok: false, again: true } : later();
+    }
     if (n && r.result?.message_id) {
       const had = JSON.parse(this.one('SELECT tg FROM orders WHERE n=?', n)?.tg || '[]');
       this.sql.exec('UPDATE orders SET tg=? WHERE n=?', JSON.stringify([...had, r.result.message_id].slice(-5)), n);
@@ -651,18 +818,31 @@ export class Panel extends DurableObject {
     if (o) await this.tell([`${o.test ? '🧪 تجربة · ' : ''}✅ الطلب ${o.code} اتأكد · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}`, o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}`,
       o.time ? `🗓️ طلب مؤجل، المعاد: ${whenOf(o)}` : '⚡ فوري', `أكّده: ${who ? `${who} من تيليجرام` : by === 'owner' ? 'الإدارة' : 'الموظفين'}`].join('\n'), false, n);
   }
-  // Five minutes after an order: if nobody has touched it, say so once.
+  async wake(at) { const set = await this.ctx.storage.getAlarm(); if (!set || set > at) await this.ctx.storage.setAlarm(at); }
+  async flush() {
+    this.sql.exec('DELETE FROM outbox WHERE at<?', Date.now() - DAY / 4);
+    if (this.get('tgWait', 0) > Date.now()) return;
+    for (const m of this.all('SELECT * FROM outbox ORDER BY id LIMIT 30')) {
+      if ((await this.tell(m.text, !!m.silent, m.n, null, true)).again) return;
+      this.sql.exec('DELETE FROM outbox WHERE id=?', m.id);
+    }
+  }
+  // Messages that are waiting for Telegram; and five minutes after an order, if nobody has touched it, say so once.
   async alarm() {
+    await this.flush();
     const now = Date.now(), wait = LATE_MIN * MIN;
     for (const r of this.all("SELECT n, code, name, phone, total, time, when_ts FROM orders WHERE status='new' AND late=0 AND test=0 AND at<=?", now - wait + 1000)) {
       this.sql.exec('UPDATE orders SET late=1 WHERE n=?', r.n);
       await this.tell(`⏰ الطلب ${r.code} بقاله أكتر من ${LATE_MIN} دقايق ومحدش أكّده.\n👤 ${r.name} · ${r.phone} · ${egp(r.total)}${r.time ? `\n🗓️ المعاد: ${whenOf(r)}` : ''}\n📋 ${ORDER_LINK}`, false, r.n);
     }
     const next = this.one("SELECT MIN(at) AS at FROM orders WHERE status='new' AND late=0 AND test=0");
-    if (next?.at) await this.ctx.storage.setAlarm(Math.max(now + 1000, next.at + wait));
+    if (next?.at) await this.wake(Math.max(now + 1000, next.at + wait));
+    if (this.one('SELECT 1 AS x FROM outbox LIMIT 1')) await this.wake(Math.max(now + 1000, this.get('tgWait', 0)));
   }
-  // Hourly: yesterday's summary at 10 AM Cairo, and old visit rows go after 13 months.
+  // Hourly: the day's backup, first thing after the restaurant's day ends at 5 AM and again every hour until it works;
+  // yesterday's summary at 10 AM Cairo; and old visit rows go after 13 months.
   async hourly(now = Date.now()) {
+    if (this.env.VAULT && this.get('backup')?.day !== cairoDay(now)) await this.backup();
     this.sql.exec('DELETE FROM visits WHERE day<?', cairoDay(now - 400 * DAY));
     const y = cairoDay(now - DAY);
     if (cairoHour(now) !== 10 || this.get('summary') === y) return;
@@ -670,6 +850,6 @@ export class Panel extends DurableObject {
     const v = this.one('SELECT COUNT(*) AS n FROM visits WHERE day=?', y).n;
     const o = this.one("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN status='cancelled' THEN 1 END),0) AS c, COALESCE(SUM(CASE WHEN status!='cancelled' THEN total END),0) AS s FROM orders WHERE day=? AND test=0", y);
     const open = this.one(`SELECT COUNT(*) AS n FROM orders WHERE status IN ${OPEN} AND day<=? AND test=0`, y).n;
-    await this.tell(`📊 ملخص امبارح (${y})\n\n👀 زوار الموقع: ${v}\n🧾 الطلبات: ${o.n}${o.c ? ` (اتلغى ${o.c})` : ''}\n💰 المبيعات: ${egp(o.s)}${open ? `\n\n⚠️ ${open} طلب لسه مفتوح في اللوحة، قفله أو الغيه.` : ''}`, true);
+    await this.tell(`📊 ملخص امبارح (${y})\n\n👀 زوار الموقع: ${v}\n🧾 الطلبات: ${o.n}${o.c ? ` (اتلغى ${o.c})` : ''}\n💰 المبيعات: ${egp(o.s)}${open ? `\n\n⚠️ ${open} طلب لسه مفتوح في اللوحة، قفله أو الغيه.` : ''}${!this.env.VAULT ? '' : now - (this.get('backup')?.at || 0) < 26 * 3600000 ? '\n\n💾 النسخة الاحتياطية اتعملت ✅' : '\n\n⚠️ النسخة الاحتياطية ما اتعملتش النهارده. بلّغ الإدارة.'}`, true);
   }
 }

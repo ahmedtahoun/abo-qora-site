@@ -6,10 +6,10 @@
 //   "/api/…", "/store.js", "/u/…" → panel.js (orders, visits, shop controls, menu edits, uploaded photos)
 // Once the owner has edited the menu, "/", the search pages, llms.txt and sitemap.xml are built again from it here,
 // so Google sees the same prices as customers. If that fails, the published files are served.
-import { panel, liveMenu, Panel } from './panel.js';
+import { panel, liveMenu, Panel, Vault } from './panel.js';
 import { SLUGS, buildPage } from './pages.js';
 import { buildSeo } from './seo.js';
-export { Panel };
+export { Panel, Vault };
 
 const HTML = 'text/html; charset=utf-8', TYPES = { '/llms.txt': 'text/plain; charset=utf-8', '/sitemap.xml': 'application/xml' };
 async function edited(request, env, url) {
