@@ -14,6 +14,7 @@ import { edit, manualOrder, BY_HAND } from './menu-edit.js';
 
 const MIN = 60000, DAY = 86400000, LATE_MIN = 5, MAX_PHOTO = 600000, KEEP_EDITS = 30;
 export const STATUS = { new: 'جديد', confirmed: 'اتأكد', kitchen: 'بيتحضّر', out: 'خرج للتوصيل', done: 'اتسلم', cancelled: 'اتلغى' };
+const ORDER_LINK = 'افتح الطلب في اللوحة'; // these words in an alert open the order: a bare address breaks the line of an Arabic message
 const PANEL_URL = 'https://aboqoura.com/admin', HOOK_URL = 'https://aboqoura.com/api/telegram';
 const OPEN = "('new','confirmed','kitchen','out')";
 // When a booked order is for: day, date and time. Orders typed in by staff only have what they wrote.
@@ -572,7 +573,9 @@ export class Panel extends DurableObject {
   async tell(text, silent = false, n = 0, keys = null) {
     if (!this.env.TELEGRAM_BOT_TOKEN || !this.env.TELEGRAM_CHAT_ID) return { ok: false, error: 'setup' };
     if (n) await this.listen();
-    const inline_keyboard = keys || this.keys(n), send = (chat_id) => this.tg('sendMessage', { chat_id, text: text.slice(0, 4000), disable_web_page_preview: true, disable_notification: silent, reply_markup: { inline_keyboard } });
+    const said = text.slice(0, 4000), at = n ? said.lastIndexOf(ORDER_LINK) : -1, code = at >= 0 && this.one('SELECT code FROM orders WHERE n=?', n)?.code;
+    const entities = code ? [{ type: 'text_link', offset: at, length: ORDER_LINK.length, url: `${PANEL_URL}#${code}` }] : undefined;
+    const inline_keyboard = keys || this.keys(n), send = (chat_id) => this.tg('sendMessage', { chat_id, text: said, entities, disable_web_page_preview: true, disable_notification: silent, reply_markup: { inline_keyboard } });
     let r = await send(this.chat());
     const to = !r.ok && r.parameters?.migrate_to_chat_id;
     if (to) { this.set('chat', { from: String(this.env.TELEGRAM_CHAT_ID), to: String(to) }); r = await send(String(to)); }
@@ -641,7 +644,7 @@ export class Panel extends DurableObject {
       ...(o.cash_with > o.total ? [`💵 معاه ${egp(o.cash_with)}، جهّز باقي ${egp(o.cash_with - o.total)}`] : []), ...(o.kitchen ? [`⚠️ للمطبخ: ${o.kitchen}`] : []), ...(o.rider ? [`📝 للطيار: ${o.rider}`] : []),
       // Sent in the few seconds before the customer's page heard about it, or from a page opened long ago.
       ...(hand || this.shop().open ? [] : ['🔴 الطلب ده اتبعت والموقع واقف. كلّم العميل.']),
-      ...(o.odd ? ['⚠️ الحساب مش مظبوط، راجعه قبل ما تأكد.'] : []), ...(hand ? [] : ['', 'لو رسالة الواتساب ما وصلتش، كلّم العميل على رقمه.']), '', `📋 الطلب في اللوحة: ${PANEL_URL}#${o.code}`].join('\n'), !!hand, n);
+      ...(o.odd ? ['⚠️ الحساب مش مظبوط، راجعه قبل ما تأكد.'] : []), ...(hand ? [] : ['', 'لو رسالة الواتساب ما وصلتش، كلّم العميل على رقمه.']), '', `📋 ${ORDER_LINK}`].join('\n'), !!hand, n);
   }
   async alertConfirmed(n, by, who) {
     const o = this.one('SELECT code, name, phone, mode, area, address, time, when_ts, total, test FROM orders WHERE n=?', n);
@@ -653,7 +656,7 @@ export class Panel extends DurableObject {
     const now = Date.now(), wait = LATE_MIN * MIN;
     for (const r of this.all("SELECT n, code, name, phone, total, time, when_ts FROM orders WHERE status='new' AND late=0 AND test=0 AND at<=?", now - wait + 1000)) {
       this.sql.exec('UPDATE orders SET late=1 WHERE n=?', r.n);
-      await this.tell(`⏰ الطلب ${r.code} بقاله أكتر من ${LATE_MIN} دقايق ومحدش أكّده.\n👤 ${r.name} · ${r.phone} · ${egp(r.total)}${r.time ? `\n🗓️ المعاد: ${whenOf(r)}` : ''}\n📋 ${PANEL_URL}#${r.code}`, false, r.n);
+      await this.tell(`⏰ الطلب ${r.code} بقاله أكتر من ${LATE_MIN} دقايق ومحدش أكّده.\n👤 ${r.name} · ${r.phone} · ${egp(r.total)}${r.time ? `\n🗓️ المعاد: ${whenOf(r)}` : ''}\n📋 ${ORDER_LINK}`, false, r.n);
     }
     const next = this.one("SELECT MIN(at) AS at FROM orders WHERE status='new' AND late=0 AND test=0");
     if (next?.at) await this.ctx.storage.setAlarm(Math.max(now + 1000, next.at + wait));
