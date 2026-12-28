@@ -88,7 +88,7 @@ export async function panel(req, env, url, ctx) {
     if (!o) return json({ ok: false, error: 'bad order' }, 400);
     if (!(await allowed(env.ORDER_LIMIT, ip(req) + '|' + o.phone))) return json({ ok: false, error: 'too many' }, 429);
     o.vid = await visitor(req, env).catch(() => '');
-    o.test = (await session(req, env)) ? 1 : 0; // an order placed from a signed-in staff phone is a test: kept, never counted
+    o.test = 0; // every order counts, from a signed-in phone too. test=1 is on some orders from before 28 Dec 2026: kept, not counted until management says so
     let r;
     try { r = await sure(() => store(env).addOrder(o)); } catch (e) { console.error('ORDER NOT SAVED', String(e)); return json({ ok: false, error: 'busy' }, 503); } // the customer's page keeps trying
     if (r.isNew) ctx.waitUntil(sure(() => store(env).alertNew(r.n)));
@@ -252,6 +252,7 @@ async function admin(req, env, url, ctx) {
   if (p === 'customers-export') return new Response('\ufeff' + (await s.customersCsv({ group: url.searchParams.get('group'), area: url.searchParams.get('area') })), { headers: { 'content-type': 'text/csv; charset=utf-8', 'content-disposition': `attachment; filename="aboqoura-customers-${cairoDay(Date.now())}.csv"`, 'cache-control': 'no-store' } });
   if (p === 'menu') return json(await s.menuForOwner());
   if (p === 'backups') return json(await s.backups());
+  if (p === 'order-real' && post) return json(await s.countOrder(num((await body(req))?.n, 1e9)));
   if (p === 'orders-list') return json(await s.ordersList());
   if (p === 'orders-remove' && post) return json(await s.removeOrders((await body(req))?.ns));
   if (p === 'backup' && post) return json(await s.backup('hand'));
@@ -534,6 +535,7 @@ export class Panel extends DurableObject {
     } catch (e) { console.error('BACKUP FAILED', String(e)); return { ok: false, error: 'النسخة ما اتعملتش. جرّب تاني.' }; }
   }
   async backups() { return { ok: true, last: this.get('backup'), list: await this.vault().list() }; }
+  countOrder(n) { this.sql.exec('UPDATE orders SET test=0, late=1 WHERE n=? AND test=1', n); return { ok: true }; }
   // Deleting orders (test ones, say): only the ones named, and only after a backup that has them.
   ordersList() { return { ok: true, orders: this.all('SELECT n, code, at, name, phone, total, status, test FROM orders ORDER BY n DESC LIMIT 500') }; }
   async removeOrders(ns) {
@@ -601,7 +603,7 @@ export class Panel extends DurableObject {
   }
   csv(days) {
     const rows = this.all('SELECT * FROM orders WHERE day>=? ORDER BY n', daysBack(days));
-    return ['الكود,التاريخ,الحالة,سبب الإلغاء,الاسم,الموبايل,النوع,المنطقة,العنوان,الأصناف,الحساب,التوصيل,الإجمالي,المصدر,تجربة'].concat(rows.map((r) => [r.code,
+    return ['الكود,التاريخ,الحالة,سبب الإلغاء,الاسم,الموبايل,النوع,المنطقة,العنوان,الأصناف,الحساب,التوصيل,الإجمالي,المصدر,مش محسوب'].concat(rows.map((r) => [r.code,
       new Date(r.at).toLocaleString('en-GB', { timeZone: 'Africa/Cairo' }), STATUS[r.status], r.reason, r.name, r.phone, r.mode === 'pickup' ? 'استلام' : 'توصيل', r.area, r.address,
       JSON.parse(r.items).map((i) => `${i.q}x ${i.n}`).join(' | '), r.sub, r.fee, r.total, r.src, r.test ? 'أيوه' : ''].map(cell).join(','))).join('\r\n');
   }
@@ -805,7 +807,7 @@ export class Panel extends DurableObject {
     const r = this.one('SELECT * FROM orders WHERE n=?', n);
     if (!r) return;
     const o = this.out(r), hand = BY_HAND[r.src]; // hand: typed in by staff
-    await this.tell([`${o.test ? '🧪 تجربة · ' : ''}${hand ? `✍️ طلب ${hand} اتسجل` : o.time ? '🗓️ طلب مؤجل جديد' : '🔥 طلب جديد'} ${o.code} · ${egp(o.total)}${o.fee_open ? ' من غير التوصيل' : ''}`, `👤 ${o.name} · ${o.phone}${o.past ? ` (طلب ${o.past} مرة قبل كده)` : ' (أول طلب)'}`,
+    await this.tell([`${hand ? `✍️ طلب ${hand} اتسجل` : o.time ? '🗓️ طلب مؤجل جديد' : '🔥 طلب جديد'} ${o.code} · ${egp(o.total)}${o.fee_open ? ' من غير التوصيل' : ''}`, `👤 ${o.name} · ${o.phone}${o.past ? ` (طلب ${o.past} مرة قبل كده)` : ' (أول طلب)'}`,
       o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}${o.landmark ? `\n📌 ${o.landmark}` : ''}`, ...(o.fee_open ? ['❗ المنطقة دي مش في القايمة. حدد سعر التوصيل من اللوحة قبل ما تأكد.'] : []), o.time ? `🗓️ المعاد: ${whenOf(o)}` : '⚡ فوري', '',
       ...o.items.map((i) => `• ${i.q}× ${i.n}${i.note ? ` («${i.note}»)` : ''}`), '', `التوصيل: ${o.fee_open ? 'لسه هيتحدد' : o.fee ? egp(o.fee) : 'ببلاش'} · الإجمالي${o.fee_open ? ' من غير التوصيل' : ''}: ${egp(o.total)} كاش`,
       ...(o.cash_with > o.total ? [`💵 معاه ${egp(o.cash_with)}، جهّز باقي ${egp(o.cash_with - o.total)}`] : []), ...(o.kitchen ? [`⚠️ للمطبخ: ${o.kitchen}`] : []), ...(o.rider ? [`📝 للطيار: ${o.rider}`] : []),
@@ -815,7 +817,7 @@ export class Panel extends DurableObject {
   }
   async alertConfirmed(n, by, who) {
     const o = this.one('SELECT code, name, phone, mode, area, address, time, when_ts, total, test FROM orders WHERE n=?', n);
-    if (o) await this.tell([`${o.test ? '🧪 تجربة · ' : ''}✅ الطلب ${o.code} اتأكد · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}`, o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}`,
+    if (o) await this.tell([`✅ الطلب ${o.code} اتأكد · ${egp(o.total)}`, `👤 ${o.name} · ${o.phone}`, o.mode === 'pickup' ? '🏃 استلام من الفرع' : `🛵 ${o.area} · ${o.address}`,
       o.time ? `🗓️ طلب مؤجل، المعاد: ${whenOf(o)}` : '⚡ فوري', `أكّده: ${who ? `${who} من تيليجرام` : by === 'owner' ? 'الإدارة' : 'الموظفين'}`].join('\n'), false, n);
   }
   async wake(at) { const set = await this.ctx.storage.getAlarm(); if (!set || set > at) await this.ctx.storage.setAlarm(at); }

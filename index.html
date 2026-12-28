@@ -535,6 +535,7 @@ html[dir=ltr] .back{transform:scaleX(-1)}
 input[type=range]{padding:0;border:0;background:none;accent-color:var(--red);height:30px}
 footer.site{background:var(--brown);color:var(--cream);margin-top:40px;padding:0 0 120px;text-align:center}
 footer.site .tri{margin-bottom:24px}
+.madeby{margin:26px auto 0;padding:16px 16px 0;max-width:520px;border-top:1px solid rgba(255,255,255,.18);font-size:14px}.madeby p{margin:0 0 4px}.madeby a{display:inline-block;padding:10px 4px;color:inherit;text-decoration:underline}
 footer.site img{width:90px;border-radius:50%;box-shadow:0 0 0 4px var(--sand)}
 
 @media (max-width:900px){
@@ -655,7 +656,9 @@ footer.site img{width:90px;border-radius:50%;box-shadow:0 0 0 4px var(--sand)}
     <div><b data-t="🎈 للأطفال|🎈 For kids"></b><p><a href="#/kids" data-t="أبو قورة كيدز — ألعاب|Abo Qora Kids — games"></a></p></div>
     <div id="footApp"><b data-t="📲 التطبيق|📲 App"></b><p><a href="#" data-install data-t="حمّل أبو قورة على موبايلك|Add Abo Qora to your phone"></a></p></div>
     <div><b data-t="📄 السياسات|📄 Policies"></b><p><a href="#/policy/terms" data-policy="terms" data-t="الشروط والأحكام|Terms"></a> · <a href="#/policy/privacy" data-policy="privacy" data-t="الخصوصية|Privacy"></a> · <a href="#/policy/refund" data-policy="refund" data-t="الاسترجاع والإلغاء|Refunds"></a></p></div>
-  </div><p id="protoNote" style="opacity:.75;font-size:13px" data-t="نموذج أولي — الدفع والطلبات للتجربة فقط|Prototype — payments and orders are simulated"></p></footer>
+  </div><p id="protoNote" style="opacity:.75;font-size:13px" data-t="نموذج أولي — الدفع والطلبات للتجربة فقط|Prototype — payments and orders are simulated"></p>
+  <!-- who made the site; the restaurant's own contacts are above. The WhatsApp link has text= so aq.js doesn't count it as a message to the restaurant -->
+  <div class="madeby"><p><span lang="en" dir="ltr">Made with love <span aria-hidden="true">❤️</span></span> <span data-t="أحمد طاحون|by Ahmed Tahoun"></span></p><p><span data-t="عايز موقع لشغلك؟|Want a website for your business?"></span> <a href="https://wa.me/201288884313?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%20%D8%A3%D8%AD%D9%85%D8%AF%D8%8C%20%D8%B4%D9%81%D8%AA%20%D9%85%D9%88%D9%82%D8%B9%20%D8%A3%D8%A8%D9%88%20%D9%82%D9%88%D8%B1%D8%A9%20%D9%88%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%D9%83%20%D8%B9%D9%86%20%D9%85%D9%88%D9%82%D8%B9%20%D9%84%D8%B4%D8%BA%D9%84%D9%8A." target="_blank" rel="noopener" data-t="واتساب|WhatsApp"></a> · <a href="mailto:atahoun@wheretospot.com" data-t="إيميل|Email"></a> · <a id="byWork" href="https://tahoun.wheretospot.com/business/ar/" target="_blank" rel="noopener" data-t="شوف شغلي|My work"></a></p></div></footer>
 
 <div class="dock" id="dock">
   <div class="tray" id="trayDisc" title="tray"></div>
@@ -1535,6 +1538,7 @@ setInterval(()=>{let expired=false;$$('[data-cd]').forEach(el=>{const left=+el.d
 function renderFooter(){const H=CFG.hours,fmtT=t=>{const[h,m]=hm(t);return fmtClock(new Date(2000,0,1,h,m).getTime())};
   const groups=[];H.forEach((h,d)=>{const k=h.open?fmtT(h.from)+' – '+fmtT(h.to):tr('مقفول','Closed');const g=groups.at(-1);if(g&&g.k===k)g.to=d;else groups.push({k,from:d,to:d})});
   $('#footHours').innerHTML=groups.map(g=>{const D=AR()?DAY_AR:DAY_EN;return`${D[g.from]}${g.to!==g.from?' – '+D[g.to]:''}: ${g.k}`}).join('<br>');
+  $('#byWork').href='https://tahoun.wheretospot.com/business/'+(AR()?'ar/':'');
   if(IS_LIVE)$('#protoNote')?.remove();
   const waOk=/^01[0125]\d{8}$/.test(M.wa.restaurant||'')&&M.wa.restaurant!=='01000000000';$('#footWaWrap').hidden=!waOk;if(waOk)$('#footWa').href='https://wa.me/2'+M.wa.restaurant}
 const POLICY={
