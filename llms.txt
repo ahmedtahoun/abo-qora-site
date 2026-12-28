@@ -50,7 +50,7 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Palm View (بالم فيو): EGP 35, about 55 min
 - Arbiano (أربيانو): EGP 35, about 55 min
 - El Mostathmereen (المستثمرين): EGP 35, about 55 min
-- Compex (كومبكس): EGP 35, about 55 min
+- Comix (كوميكس): EGP 35, about 55 min
 - Prime Avenue (برايم أفينيو): EGP 35, about 55 min
 - El Seyaheya B (السياحية ب): EGP 40, about 55 min
 - El Rayat (الرايات): EGP 40, about 55 min
@@ -92,7 +92,7 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Fourth District (قسم رابع): EGP 50, about 55 min
 - East Park (إيست بارك): EGP 50, about 55 min
 - Fayoum Toll Gate (كارتة الفيوم): EGP 50, about 55 min
-- Abilit Company (شركة أبليت): EGP 55, about 55 min
+- Elite Company (شركة إيليت): EGP 55, about 55 min
 - Azzola (أزولا): EGP 60, about 55 min
 - Atlas (أطلس): EGP 60, about 55 min
 - Dar Misr (دار مصر): EGP 60, about 55 min
