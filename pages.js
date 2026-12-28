@@ -101,7 +101,7 @@ h2{font-family:Lalezar,Cairo;font-weight:400;color:var(--brown);font-size:27px;m
 table{width:100%;border-collapse:collapse;background:var(--paper);border-radius:14px;overflow:hidden;font-size:14px}th,td{padding:8px 12px;text-align:start;border-bottom:1px solid var(--line)}th{background:var(--cream2);color:var(--brown)}
 details{background:var(--paper);border-radius:12px;padding:10px 14px;margin:8px 0;box-shadow:0 2px 0 var(--line)}summary{font-weight:800;color:var(--brown);cursor:pointer}details p{margin:6px 0 0}
 .map{width:100%;height:280px;border:0;border-radius:16px;margin-top:10px}.names{font-size:13px;color:var(--muted)}
-footer{background:var(--brown);color:#fbe9d0;padding:22px 0;font-size:14px}footer a{color:#fff}footer .wrap{display:grid;gap:6px}.madeby{border-top:1px solid rgba(255,255,255,.18);margin-top:8px;padding-top:12px}
+footer{background:var(--brown);color:#fbe9d0;padding:22px 0;font-size:14px}footer a{color:#fff}footer .wrap{display:grid;gap:6px}.madeby{border-top:1px solid rgba(255,255,255,.18);margin-top:8px;padding-top:14px;display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px}footer .madeby a{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 18px;border-radius:99px;background:#fff3dc;color:#54271a;font-weight:800;text-decoration:none}
 @media (max-width:560px){h1{font-size:30px}.dishes{grid-template-columns:1fr}nav{margin-inline-start:0}}
 </style>
 </head>
@@ -121,7 +121,7 @@ ${order}
 <span>📍 <a href="${MAP}" target="_blank" rel="noopener">${esc(ADDRESS)}</a></span>
 <span>📞 <a href="tel:${PHONE}">${PHONE}</a> · <a href="${FACEBOOK}" target="_blank" rel="noopener">فيسبوك</a> · <a href="/">اطلب أونلاين</a></span>
 <span>${PAGES.map(([s, l]) => '<a href="/' + s + '">' + l + '</a>').join(' · ')}</span>
-<span class="madeby"><span lang="en" dir="ltr">Made with love ❤️</span> أحمد طاحون · عايز موقع لشغلك؟ <a href="https://wa.me/201288884313?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%20%D8%A3%D8%AD%D9%85%D8%AF%D8%8C%20%D8%B4%D9%81%D8%AA%20%D9%85%D9%88%D9%82%D8%B9%20%D8%A3%D8%A8%D9%88%20%D9%82%D9%88%D8%B1%D8%A9%20%D9%88%D8%B9%D8%A7%D9%8A%D8%B2%20%D8%A3%D8%B3%D8%A3%D9%84%D9%83%20%D8%B9%D9%86%20%D9%85%D9%88%D9%82%D8%B9%20%D9%84%D8%B4%D8%BA%D9%84%D9%8A." target="_blank" rel="noopener">واتساب</a> · <a href="mailto:atahoun@wheretospot.com">إيميل</a> · <a href="https://tahoun.wheretospot.com/business/ar/" target="_blank" rel="noopener">شوف شغلي</a></span>
+<span class="madeby"><span lang="en" dir="ltr">Made with love <span aria-hidden="true">❤️</span></span> <a href="https://wa.me/201288884313?text=%D8%A3%D9%87%D9%84%D8%A7%D9%8B%D8%8C%20%D8%B4%D9%81%D8%AA%20%D9%85%D9%88%D9%82%D8%B9%20%D8%A3%D8%A8%D9%88%20%D9%82%D9%88%D8%B1%D8%A9%20%D9%88%D8%B9%D8%A7%D9%8A%D8%B2%20%D9%85%D9%88%D9%82%D8%B9%20%D8%B2%D9%8A%D9%87%20%D9%84%D8%B4%D8%BA%D9%84%D9%8A." target="_blank" rel="noopener"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15L2 22l5.2-1.4A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.2-1.2l-.3-.2-3.1.8.8-3-.2-.3A8.2 8.2 0 1 1 12 20.200zm4.500-6.100c-.2-.1-1.500-.7-1.700-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.700 6.700 0 0 1-3.300-2.900c-.3-.4.2-.4.700-1.300.1-.2 0-.3 0-.4l-.8-1.800c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.100s.9 2.500 1 2.600c.1.2 1.800 2.700 4.300 3.800 1.600.7 2.200.7 3 .6.500-.1 1.500-.6 1.700-1.200.2-.6.2-1.100.2-1.200-.1-.1-.3-.2-.5-.3z"/></svg>عايز موقع زي ده؟</a></span>
 </div></footer>
 <script src="/aq.js" async></script>
 </body>
