@@ -31,7 +31,7 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Beit El Masreya (بيت المصرية): EGP 25, about 40 min
 - Roya City Maadi (رؤية سيتي المعادي): EGP 25, about 40 min
 - Gannet Green (جنة جرين): EGP 25, about 40 min
-- El Atebaa (الأطباء): EGP 30, about 40 min
+- El Itali (الإيطالي): EGP 30, about 40 min
 - El Madina El Monawara (المدينة المنورة): EGP 30, about 40 min
 - Viola (فيولا): EGP 30, about 40 min
 - Royal Valley (رويال فالي): EGP 30, about 40 min
@@ -68,7 +68,7 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Park Ville (بارك فيل): EGP 40, about 55 min
 - El Togareyeen (التجاريين): EGP 40, about 55 min
 - Dahshur (دهشور): EGP 40, about 55 min
-- Campia (كامبيا): EGP 40, about 55 min
+- Camellia (كاميليا): EGP 40, about 55 min
 - El Mokhabarat (المخابرات): EGP 40, about 55 min
 - El Mostathmer El Sagheer (المستثمر الصغير): EGP 40, about 55 min
 - Shaltout (شلتوت): EGP 40, about 55 min
@@ -98,7 +98,7 @@ Delivery fee from EGP 20 (nearby compounds, about 40 minutes) to EGP 230 (farthe
 - Dar Misr (دار مصر): EGP 60, about 55 min
 - Ashgar City (أشجار سيتي): EGP 60, about 55 min
 - Evergreen (ايفير جرين): EGP 60, about 55 min
-- Kuwaiti Village (القرية الكويتية): EGP 60, about 55 min
+- Cosmic Village (القرية الكونية): EGP 60, about 55 min
 - New El Ferdous (الفردوس الجديدة): EGP 60, about 55 min
 - Sakan Misr (سكن مصر): EGP 60, about 55 min
 - Kalma (كالما): EGP 60, about 55 min
