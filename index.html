@@ -730,6 +730,9 @@ const basePrice=(item,o)=>item.v?variant(item,o).p:item.p;
 const unit=(item,o)=>{const of=offerLive(o);return(of?of.price:basePrice(item,o))+(o.add||[]).reduce((s,a)=>s+ADD[a].p,0)};
 const feedsOf=(item,o)=>item.v?variant(item,o).f:item.f;
 const keyOf=(id,o)=>[id,o.v||'',o.s||'',(o.add||[]).slice().sort().join(','),o.note||'',o.offer||''].join('|');
+/* extras that fit the chosen size; the rest are dropped, also from saved trays, past orders and shared links */
+const addFits=(item,o,a)=>!!ADD[a]&&(!ADD[a].only||ADD[a].only.includes(variant(item,o)?.k));
+const fitO=(id,o)=>({...o,add:(o.add||[]).filter(a=>addFits(BY[id],o,a))});
 const cartSub=()=>S.cart.reduce((s,l)=>s+unit(BY[l.id],l.o)*l.qty,0);
 const cartCount=()=>S.cart.reduce((s,l)=>s+l.qty,0);
 const cartFeeds=()=>S.cart.reduce((s,l)=>s+feedsOf(BY[l.id],l.o)*l.qty,0);
@@ -876,7 +879,7 @@ function openPhoto(item,src){
   $('#photoAdd').onclick=()=>{addToCart(item.id,{},1,src);toast(`${L(item)} ${tr('اتضاف لطلبك','added to your order')}`);closeSheet()};
 }
 function openItem(item,redo){step_('item');   // redo = a tray line that still needs its side
-  const o={v:cheapV(item),s:item.style&&!item.side?item.style[0].k:undefined,add:[],note:'',...redo?.o};if(redo)o.add=[...o.add||[]];let qty=redo?.qty||1;
+  const o={v:cheapV(item),s:item.style&&!item.side?item.style[0].k:undefined,add:[],note:'',...redo?.o};if(redo)o.add=fitO(item.id,o).add;let qty=redo?.qty||1;
   const draw=()=>{const s=$('#sheet');const v=variant(item,o);
     s.innerHTML=`${item.img?`<div class="sheet-photo" id="sheetPic"><img src="${item.img}" alt="${esc(item.ar+' — '+item.en)}"></div>`:''}<div style="display:flex;gap:16px;align-items:center;margin-bottom:16px">${item.img?'':`<div id="sheetPic" style="width:104px;height:104px;border-radius:50%;overflow:hidden;flex-shrink:0;box-shadow:0 0 0 4px var(--paper),0 0 0 7px var(--sand);display:grid;place-items:center;background:var(--cream);font-size:52px">${item.em}</div>`}
       <div><h2 style="font-size:30px;color:var(--brown)">${L(item)}</h2><div class="muted" style="font-size:13px;font-weight:700">${AR()?item.en:item.ar}</div>${item.d?`<p class="muted" style="margin:4px 0 0;font-size:14px">${L(item.d)}</p>`:''}${item.ppl?`<span class="tag teal">👥 ${tr('تكفي','Feeds')} ${item.ppl}</span>`:''}</div></div>
@@ -884,13 +887,13 @@ function openItem(item,redo){step_('item');   // redo = a tray line that still n
       <div class="muted" style="font-size:12px;margin-top:6px;font-weight:700">🍽️ ${satiety(v.f)[1]}</div></div>`:''}
     ${item.style?`<div class="field"><span class="flabel">${item.side?tr('تحب معاه إيه؟','Which side?'):tr('اختار النوع','Style')}</span><div class="seg" data-g="s">${item.style.map(x=>`<button class="${o.s===x.k?'on':''}" data-v="${x.k}">${x.ic?x.ic+' ':''}${L(x)}</button>`).join('')}</div>
       ${item.side?`<div class="secure" id="mealBox" role="status" style="display:block;font-size:14px">${(x=>x?`🍽️ <b>${tr('وجبتك فيها:','Your meal:')}</b> ${L(item)}${v?` (${L(v)})`:''} + ${L(x)}${o.add.map(a=>' + '+L(ADD[a])).join('')}`:`👆 ${tr('اختار خضار سوتيه ولا بطاطس، ومكونات وجبتك هتظهر هنا','Pick a side and your meal will show here')}`)(item.style.find(x=>x.k===o.s))}</div>`:''}</div>`:''}
-    ${item.add.length?`<div class="field"><span class="flabel">${tr('كمّل طبقك','Complete your plate')}</span>${item.add.map(a=>`<div class="check ${o.add.includes(a)?'on':''}" data-a="${a}"><span class="box">${o.add.includes(a)?'✓':''}</span>${L(ADD[a])}<span class="p">+${ADD[a].p}</span></div>`).join('')}</div>`:''}
+    ${item.add.some(a=>addFits(item,o,a))?`<div class="field"><span class="flabel">${tr('كمّل طبقك','Complete your plate')}</span>${item.add.filter(a=>addFits(item,o,a)).map(a=>`<div class="check ${o.add.includes(a)?'on':''}" data-a="${a}"><span class="box">${o.add.includes(a)?'✓':''}</span>${L(ADD[a])}<span class="p">+${ADD[a].p}</span></div>`).join('')}</div>`:''}
     <div class="field"><label for="note">${tr('ملاحظة للمطبخ','Note for the kitchen')}</label><input id="note" value="${esc(o.note)}" placeholder="${tr('مثلاً: من غير بصل، مستوي كويس...','e.g. no onions, well done...')}"></div>
     ${!CFG.open?`<div class="closed-note" style="margin:14px 0 0;border-color:var(--red)">🔴 ${esc(stopText())}</div>`:openNow()?'':`<div class="closed-note" style="margin:14px 0 0">🕐 ${tr('مقفولين دلوقتي — ضيفها وهتختار معاد التوصيل في الآخر','Closed now — add it and pick a delivery time at checkout')}${nextOpenLabel()?` (${nextOpenLabel()})`:''}</div>`}
     <div style="display:flex;gap:12px;align-items:center;margin-top:16px"><div class="stepper"><button data-q="1">+</button><b>${qty}</b><button data-q="-1">−</button></div>
       <button class="btn btn-red" style="flex:1" id="addGo">${tr('ضيفها لطلبك','Add to order')} · ${money(unit(item,o)*qty)}</button></div>`;
     const keep=()=>o.note=$('#note').value;
-    $$('.seg',s).forEach(g=>g.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;keep();o[g.dataset.g]=b.dataset.v;draw()});
+    $$('.seg',s).forEach(g=>g.onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;keep();o[g.dataset.g]=b.dataset.v;o.add=fitO(item.id,o).add;draw()});
     $$('.check',s).forEach(c=>c.onclick=()=>{keep();const a=c.dataset.a,i=o.add.indexOf(a);i>=0?o.add.splice(i,1):o.add.push(a);draw()});
     $$('[data-q]',s).forEach(b=>b.onclick=()=>{keep();qty=Math.max(1,qty+ +b.dataset.q);draw()});
     $('#addGo').onclick=()=>{if(item.side&&!o.s){$('#mealBox').scrollIntoView({block:'center',behavior:'smooth'});return toast(tr('اختار الأول: خضار سوتيه ولا بطاطس؟','Pick a side first'))}
@@ -1326,7 +1329,7 @@ function renderTrack(id){
     $('#track').innerHTML=head+`<div class="panel" style="text-align:center"><div style="font-size:64px">🙏</div><h2 style="justify-content:center;font-size:32px">${tr('الطلب اتلغى','Order cancelled')}</h2>${o.cancelledBy==='admin'?`<p style="font-weight:800;color:var(--red)">${tr('المطعم اعتذر عن الطلب','The restaurant had to cancel')}${o.cancelReason?': '+esc(o.cancelReason):''}</p>`:''}
       <p class="muted">${o.paid?tr('المبلغ هيرجع على نفس وسيلة الدفع خلال 3–7 أيام عمل (Paymob).','Your payment will be refunded to the same method within 3–7 business days (Paymob).'):tr('مفيش أي فلوس اتدفعت.','No money was charged.')} ${o.pgUsed?tr(`ورجعنالك ${o.pgUsed} حمامة.`,`${o.pgUsed} pigeons returned.`):''}</p>
       <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:10px"><button class="btn btn-red" id="restoreBtn">🔁 ${tr('رجّع الطلب زي ما كان','Restore my order')}</button><a class="btn btn-ghost" href="#/">${tr('المنيو','Menu')}</a></div></div>`+receiptHTML(o);
-    $('#restoreBtn').onclick=()=>{o.lines.forEach(l=>{if(!BY[l.id])return;const ex=S.cart.find(x=>x.k===l.k);ex?ex.qty+=l.qty:S.cart.push({...l,o:{...l.o}})});save();location.hash='#/';setTimeout(openDrawer,350)};
+    $('#restoreBtn').onclick=()=>{o.lines.forEach(l=>{if(!BY[l.id])return;const oo=fitO(l.id,l.o),k=keyOf(l.id,oo),ex=S.cart.find(x=>x.k===k);ex?ex.qty+=l.qty:S.cart.push({...l,k,o:oo})});save();location.hash='#/';setTimeout(openDrawer,350)};
     return;
   }
   if(IS_LIVE){
@@ -1403,7 +1406,7 @@ function openShare(){
 }
 function openIncoming(code){
   let data;try{data=JSON.parse(b64d(code))}catch(e){toast(tr('اللينك ده مش شغال','This link is broken'));location.hash='#/';return}
-  const lines=(data.l||[]).filter(([id])=>BY[id]&&!BY[id].dine&&!BY[id].out).map(([id,o,qty])=>{o={...(o||{})};delete o.offer;return{k:keyOf(id,o),id,o,qty:Math.max(1,Math.min(99,+qty||1))}});
+  const lines=(data.l||[]).filter(([id])=>BY[id]&&!BY[id].dine&&!BY[id].out).map(([id,o,qty])=>{o=fitO(id,o||{});delete o.offer;return{k:keyOf(id,o),id,o,qty:Math.max(1,Math.min(99,+qty||1))}});
   if(!lines.length){location.hash='#/';return}
   const tot=lines.reduce((s,l)=>s+unit(BY[l.id],l.o)*l.qty,0),from=data.n?esc(data.n):tr('حد بيحبك','someone who loves you');
   openSheet(`${H2('📥 '+tr('طلب جالك من ','An order from ')+from)}<p class="muted" style="margin:4px 0 12px">${tr('زوّد عليه اللي نفسك فيه، وبعدين يا تطلبه يا تبعته تاني.','Add what you like, then order it or send it back.')}</p>
@@ -1420,7 +1423,7 @@ function openIncoming(code){
    ========================================================= */
 let pTab='orders';
 function reorder(oid,fromEl){const u=me(),o=u.orders.find(x=>x.id===oid);if(!o)return;
-  o.lines.forEach(l=>{const it=BY[l.id];if(!it||it.out||it.hidden)return;const oo={...l.o};delete oo.offer;const k=keyOf(l.id,oo),ex=S.cart.find(x=>x.k===k);ex?ex.qty+=l.qty:S.cart.push({k,id:l.id,o:oo,qty:l.qty})});save();
+  o.lines.forEach(l=>{const it=BY[l.id];if(!it||it.out||it.hidden)return;const oo=fitO(l.id,l.o);delete oo.offer;const k=keyOf(l.id,oo),ex=S.cart.find(x=>x.k===k);ex?ex.qty+=l.qty:S.cart.push({k,id:l.id,o:oo,qty:l.qty})});save();
   if(fromEl&&!reduce)fly(fromEl,BY[(o.lines.find(l=>BY[l.id])||{}).id]||{},refresh);else refresh();toast(tr('🔁 طلبك المعتاد اتضاف','🔁 Your usual has been added'))}
 const PG_RATE=CFG.pgRate, REF_GIFT=CFG.refGift;
 function shareRef(u){const msg=tr(`جرّب كبابجي أبو قورة 🔥 سجّل بالكود ${u.ref} وخد ${REF_GIFT} حمامة هدية (= ${money(REF_GIFT*PG_RATE)} خصم) 🕊️\n${location.href.split('#')[0]}`,`Try Abo Qora Kababgy 🔥 Sign up with code ${u.ref} and get ${REF_GIFT} pigeons (= ${money(REF_GIFT*PG_RATE)} off) 🕊️\n${location.href.split('#')[0]}`);return'https://wa.me/?text='+encodeURIComponent(msg)}
@@ -1568,6 +1571,9 @@ setInterval(renderOpen,60000);
 const _applyLang=applyLang;applyLang=function(){_applyLang();renderOpen();renderFooter()};
 /* drop cart lines the admin marked sold-out / hidden / deleted */
 {const before=S.cart.length;S.cart=S.cart.filter(l=>{const i=BY[l.id];return i&&!i.out&&!i.hidden});if(S.cart.length<before){save();setTimeout(()=>toast(tr('شلنا من طلبك أكلة خلصت','We removed a sold-out item from your order')),800)}}
+/* a tray saved with an extra its size no longer has: drop the extra, keep the dish */
+{let cut=0;const C=[];S.cart.forEach(l=>{const o=fitO(l.id,l.o);if(o.add.length!==(l.o.add||[]).length)cut++;const k=keyOf(l.id,o),ex=C.find(x=>x.k===k);ex?ex.qty+=l.qty:C.push({...l,k,o})});
+if(cut){S.cart=C;save();setTimeout(()=>toast(tr('«صدر بدل ورك» بقى للنص والربع بس، فشلناه من الفرخة الكاملة','Breast instead of leg is for halves and quarters only, so we took it off your whole chicken')),900)}}
 /* The restaurant closed, got busy or ran out of something while this page is open */
 let storeSeen=(({menu,...s})=>JSON.stringify(s))(globalThis.STORE||{});
 /* prices or dishes changed while this page is open: open it again, but never while someone is choosing or paying (the tray is saved) */

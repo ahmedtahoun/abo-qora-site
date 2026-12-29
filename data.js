@@ -26,7 +26,8 @@ const CATS=[
 const WL={k:{ar:'كيلو',en:'1 kg',f:4},h:{ar:'نص كيلو',en:'½ kg',f:2},t:{ar:'تلت كيلو',en:'⅓ kg',f:1.33},q:{ar:'ربع كيلو',en:'¼ kg',f:1}};
 const W=(...ps)=>ps.map(([k,p])=>({k,ar:WL[k].ar,en:WL[k].en,p,f:WL[k].f}));
 const V=(k,ar,en,p,f)=>({k,ar,en,p,f});
-const ADD={nuts:{ar:'مكسرات على الصينية',en:'Nuts on the tray',p:175},breast:{ar:'صدر بدل ورك',en:'Breast instead of leg',p:20},
+/* only: the sizes an extra is offered on. A whole chicken has two breasts and two legs, so the swap is for halves and quarters (28 Dec 2026) */
+const ADD={nuts:{ar:'مكسرات على الصينية',en:'Nuts on the tray',p:175},breast:{ar:'صدر بدل ورك',en:'Breast instead of leg',p:20,only:['h','hr','q','qr']},
  tahina:{ar:'طحينة زيادة',en:'Extra tahini',p:25},baba:{ar:'بابا غنوج',en:'Baba ghanoush',p:30},toum:{ar:'تومية',en:'Toumeya',p:25},
  dakous:{ar:'سلطة دقوس',en:'Dakous salad',p:25},cheese:{ar:'جبنة قديمة',en:'Aged cheese',p:40}};
 const GR=['tahina','baba','toum','dakous'];
